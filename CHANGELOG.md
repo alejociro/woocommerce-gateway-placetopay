@@ -9,6 +9,8 @@
 - Count only the orders of this gateway in the "allow pending orders" setting.
 - Keep the payment method of the order while the buyer pays, even with a saved card of another gateway.
 - Send the buyer straight to the payment service when the lightbox is not used.
+- Use the `placetopay/placetopay-sdk` library instead of `dnetix/redirection`.
+- Add the admin page of the plugin (WooCommerce > client name): settings by section, test of the credentials, logs and diagnostics. The settings are kept.
 
 ## [3.2.8] - 2026-12-01
 - Support WooCommerce High-Performance Order Storage (HPOS), keeping the payment meta of previous versions.
