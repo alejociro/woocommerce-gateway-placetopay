@@ -2,8 +2,8 @@
 
 namespace PlacetoPay\PaymentMethod\Notification;
 
-use Dnetix\Redirection\Entities\Status;
-use Dnetix\Redirection\PlacetoPay;
+use PlacetoPay\PlacetoPaySdk\Enums\StatusType;
+use PlacetoPay\PlacetoPaySdk\PlacetoPay;
 use Exception;
 use PlacetoPay\PaymentMethod\GatewaySettings;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
@@ -75,7 +75,7 @@ class NotificationHandler
         }
 
         try {
-            $transactionInfo = ($this->client)()->query((string) $requestId);
+            $transactionInfo = ($this->client)()->query((int) $requestId);
         } catch (Exception $exception) {
             $this->logger->log('Notification session query failed', 'notification', 'error', [
                 'event' => 'notification.query_failed',
@@ -88,7 +88,7 @@ class NotificationHandler
 
         $status = $transactionInfo->status();
 
-        if (in_array($status->status(), [Status::ST_FAILED, Status::ST_ERROR], true)) {
+        if (in_array($status->status(), [StatusType::FAILED->value, StatusType::ERROR->value], true)) {
             $this->logger->log('Notification status failed', 'notification', 'warning', [
                 'event' => 'notification.status_failed',
                 'status' => $status->status(),
@@ -99,7 +99,7 @@ class NotificationHandler
             return $this->response(false, $status->message());
         }
 
-        $fields = $transactionInfo->request()->fieldsToKeyValue();
+        $fields = $transactionInfo->request()?->fieldsToKeyValue() ?? [];
 
         if (!isset($fields['orderKey'])) {
             $this->logger->log('Missing orderKey in notification response', 'notification', 'warning', [

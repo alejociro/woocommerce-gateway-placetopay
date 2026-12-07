@@ -2,7 +2,7 @@
 
 namespace PlacetoPay\PaymentMethod\Cron;
 
-use Dnetix\Redirection\PlacetoPay;
+use PlacetoPay\PlacetoPaySdk\PlacetoPay;
 use Exception;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
 use PlacetoPay\PaymentMethod\Order\OrderMeta;
@@ -69,7 +69,7 @@ class PendingOrdersProcessor
     public function process(WC_Order $order, string $requestId): void
     {
         try {
-            $transactionInfo = ($this->client)()->query($requestId);
+            $transactionInfo = ($this->client)()->query((int) $requestId);
             $this->results->handle($order, $transactionInfo, true);
         } catch (Exception $exception) {
             $this->logger->log('Pending order could not be processed', 'cron', 'error', [

@@ -852,15 +852,10 @@ install_composer_dependencies() {
     # Actualizar la versión de PHP en composer.json (siguiendo línea 19 del Makefile de WooCommerce)
     local composer_file="$work_dir/composer.json"
     if [[ -f "$composer_file" ]]; then
-        # Actualizar versión de PHP usando sed (compatible con macOS y Linux)
-        # WooCommerce usa: sed -i 's/"php": ".*"/"php": "^$(PHP_VERSION)"/'
-        if [[ "$OSTYPE" == "darwin"* ]]; then
-            # macOS usa -i '' para sed
-            sed -i '' 's/"php": ".*"/"php": "^'"${php_version}"'"/' "$composer_file"
-        else
-            # Linux usa -i sin argumento
-            sed -i 's/"php": ".*"/"php": "^'"${php_version}"'"/' "$composer_file"
-        fi
+        # Actualizar versión de PHP: la restricción de "require" (^X) y la plataforma con la que composer
+        # resuelve las dependencias (config.platform.php, X), para que no elija paquetes de una versión mayor
+        # que la del build. Se usa perl para que funcione igual en macOS y Linux.
+        perl -pi -e 's/"php": "\^[^"]*"/"php": "^'"${php_version}"'"/; s/"php": "[0-9][^"]*"/"php": "'"${php_version}"'"/' "$composer_file"
     fi
 
     # Eliminar composer.lock si existe (línea 20 del Makefile)
@@ -947,8 +942,8 @@ cleanup_build_files() {
         print_status "Limpiando vendor de archivos innecesarios..."
 
         rm -rf "$work_dir/vendor/bin"
-        rm -rf "$work_dir/vendor/dnetix/redirection/tests"
-        rm -rf "$work_dir/vendor/dnetix/redirection/examples"
+        rm -rf "$work_dir/vendor/placetopay/placetopay-sdk/tests"
+        rm -rf "$work_dir/vendor/placetopay/placetopay-sdk/examples"
         rm -rf "$work_dir/vendor/guzzlehttp/guzzle/docs"
         rm -rf "$work_dir/vendor/guzzlehttp/guzzle/tests"
         rm -rf "$work_dir/vendor/guzzlehttp/streams/tests"
