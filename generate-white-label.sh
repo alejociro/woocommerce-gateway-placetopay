@@ -852,15 +852,10 @@ install_composer_dependencies() {
     # Actualizar la versión de PHP en composer.json (siguiendo línea 19 del Makefile de WooCommerce)
     local composer_file="$work_dir/composer.json"
     if [[ -f "$composer_file" ]]; then
-        # Actualizar versión de PHP usando sed (compatible con macOS y Linux)
-        # WooCommerce usa: sed -i 's/"php": ".*"/"php": "^$(PHP_VERSION)"/'
-        if [[ "$OSTYPE" == "darwin"* ]]; then
-            # macOS usa -i '' para sed
-            sed -i '' 's/"php": ".*"/"php": "^'"${php_version}"'"/' "$composer_file"
-        else
-            # Linux usa -i sin argumento
-            sed -i 's/"php": ".*"/"php": "^'"${php_version}"'"/' "$composer_file"
-        fi
+        # Actualizar versión de PHP: la restricción de "require" (^X) y la plataforma con la que composer
+        # resuelve las dependencias (config.platform.php, X), para que no elija paquetes de una versión mayor
+        # que la del build. Se usa perl para que funcione igual en macOS y Linux.
+        perl -pi -e 's/"php": "\^[^"]*"/"php": "^'"${php_version}"'"/; s/"php": "[0-9][^"]*"/"php": "'"${php_version}"'"/' "$composer_file"
     fi
 
     # Eliminar composer.lock si existe (línea 20 del Makefile)
@@ -931,6 +926,9 @@ cleanup_build_files() {
     rm -rf "$work_dir"/*.sh
     rm -rf "$work_dir/tests"
     rm -rf "$work_dir/.claude"
+    rm -rf "$work_dir/node_modules"
+    rm -rf "$work_dir/admin"
+    rm -f "$work_dir/package.json" "$work_dir/package-lock.json" "$work_dir/babel.config.json"
 
     # Limpiar archivos de desarrollo adicionales
     rm -Rf "$work_dir/.phpactor.json"
@@ -947,8 +945,8 @@ cleanup_build_files() {
         print_status "Limpiando vendor de archivos innecesarios..."
 
         rm -rf "$work_dir/vendor/bin"
-        rm -rf "$work_dir/vendor/dnetix/redirection/tests"
-        rm -rf "$work_dir/vendor/dnetix/redirection/examples"
+        rm -rf "$work_dir/vendor/placetopay/placetopay-sdk/tests"
+        rm -rf "$work_dir/vendor/placetopay/placetopay-sdk/examples"
         rm -rf "$work_dir/vendor/guzzlehttp/guzzle/docs"
         rm -rf "$work_dir/vendor/guzzlehttp/guzzle/tests"
         rm -rf "$work_dir/vendor/guzzlehttp/streams/tests"
@@ -1060,6 +1058,11 @@ create_white_label_version_with_php() {
         --exclude='commands/' \
         --exclude='/tests/' \
         --exclude='/.claude/' \
+        --exclude='/node_modules/' \
+        --exclude='/admin/' \
+        --exclude='/package.json' \
+        --exclude='/package-lock.json' \
+        --exclude='/babel.config.json' \
         "$BASE_DIR/" "$work_dir/" 2>/dev/null || true
 
     # Copiar template de CountryConfig.php
@@ -1201,6 +1204,27 @@ create_white_label_version() {
 
 
 # Función principal
+# Compila la página de administración (admin/src -> assets/build) una sola vez para todos los clientes: el código
+# JavaScript es el mismo para todas las marcas, los datos de cada una los envía el PHP.
+# Con SKIP_JS_BUILD=1 usa lo que ya está compilado en assets/build (lo usa tests/e2e/verify.sh, que compila antes).
+build_admin_assets() {
+    if [[ "${SKIP_JS_BUILD:-0}" == "1" && -f "$BASE_DIR/assets/build/admin.js" ]]; then
+        print_status "Usando la página de administración ya compilada (SKIP_JS_BUILD=1)"
+        return 0
+    fi
+
+    if ! command -v npm >/dev/null 2>&1; then
+        print_error "npm no encontrado, es necesario para compilar la página de administración (Node.js 20 o superior)"
+        exit 1
+    fi
+
+    print_status "Compilando la página de administración..."
+    (cd "$BASE_DIR" && npm ci --no-audit --no-fund && npm run build) || {
+        print_error "No se pudo compilar la página de administración"
+        exit 1
+    }
+}
+
 main() {
     local plugin_version="$1"
     print_status "Iniciando proceso de generación de marca blanca..."
@@ -1216,6 +1240,8 @@ main() {
     print_status "Limpiando builds anteriores..."
     rm -rf "$TEMP_DIR" "$OUTPUT_DIR"
     mkdir -p "$TEMP_DIR" "$OUTPUT_DIR"
+
+    build_admin_assets
 
     # Procesar cada configuración de cliente
     for client_key in $(get_all_clients); do
@@ -1294,6 +1320,7 @@ case "${1:-}" in
                 rm -rf "$TEMP_DIR" "$OUTPUT_DIR"
                 mkdir -p "$TEMP_DIR" "$OUTPUT_DIR"
 
+                build_admin_assets
                 create_white_label_version "$1" "${2-untagged}"
 
                 rm -rf "$TEMP_DIR"

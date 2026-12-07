@@ -7,8 +7,8 @@ change to the payment flow, the order statuses or the stock must pass it before 
 ## Run
 
 Requirements: a local store with WooCommerce and the gateway configured with test credentials, PHP 8.1+
-CLI that can load the store (`wp-load.php`), `composer`, and Node with Playwright and Chromium
-(`npm i -g playwright && npx playwright install chromium`).
+CLI that can load the store (`wp-load.php`), `composer`, and Node 20 or higher with the
+dependencies of the repository and Chromium (`npm ci && npx playwright install chromium`).
 
 ```bash
 tests/e2e/verify.sh --wp-path=/path/to/wordpress            # build, install and run every scenario
@@ -72,5 +72,7 @@ the authorization. The run prints what the page shows as `INFO`.
   them, the scenario accepts `on-hold`, `processing` or `failed` with consistent stock.
 - **Expired sessions**: they depend on the expiration time of the session.
 - **Classic (shortcode) checkout, lightbox, emails, "My account" orders and the admin order page.**
+- **The admin page of the plugin** (settings, test connection, logs and diagnostics): open it and save the
+  settings without changes, they must stay the same.
 - **HPOS**: the run reports whether it is enabled; switch it in WooCommerce > Settings > Advanced >
   Features and run again when the change touches order storage.

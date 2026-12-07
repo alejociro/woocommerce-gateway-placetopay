@@ -3,7 +3,7 @@
 namespace PlacetoPay\PaymentMethod\Order;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
-use Dnetix\Redirection\Entities\Status;
+use PlacetoPay\PlacetoPaySdk\Enums\StatusType;
 use WC_Order;
 
 if (!defined('ABSPATH')) {
@@ -48,8 +48,8 @@ class OrderMeta
     {
         $status = self::get($order, self::STATUS);
 
-        return Status::ST_PENDING === $status
-            || Status::ST_OK === $status
+        return StatusType::PENDING->value === $status
+            || StatusType::OK->value === $status
             || empty($status);
     }
 

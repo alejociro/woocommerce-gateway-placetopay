@@ -734,3 +734,306 @@ msgstr "Pago pendiente de confirmación por parte de %s."
 
 msgid "Your payment was rejected, you can try again with the same or another payment method."
 msgstr "Su pago fue rechazado, puede intentarlo de nuevo con el mismo u otro medio de pago."
+
+msgid "%s has its own page with the settings by section, the logs and the diagnostics."
+msgstr "%s tiene su propia página con la configuración por secciones, los registros y el diagnóstico."
+
+msgid "Go to the page"
+msgstr "Ir a la página"
+
+msgid "The log file does not exist."
+msgstr "El archivo de registro no existe."
+
+msgid "Logs"
+msgstr "Registros"
+
+msgid "Diagnostics"
+msgstr "Diagnóstico"
+
+msgid "Enabled"
+msgstr "Activo"
+
+msgid "Disabled"
+msgstr "Inactivo"
+
+msgid "Offer %s as a payment method in the checkout."
+msgstr "Ofrecer %s como medio de pago en el checkout."
+
+msgid "Environment"
+msgstr "Ambiente"
+
+msgid "Connection"
+msgstr "Conexión"
+
+msgid "Environment and credentials given by %s."
+msgstr "Ambiente y credenciales entregadas por %s."
+
+msgid "Checkout"
+msgstr "Checkout"
+
+msgid "How the buyer pays and where they return."
+msgstr "Cómo paga el comprador y a dónde regresa."
+
+msgid "Amounts and taxes"
+msgstr "Montos e impuestos"
+
+msgid "Limits of each payment and the taxes sent with it."
+msgstr "Límites de cada pago y los impuestos que se envían con él."
+
+msgid "Other options"
+msgstr "Otras opciones"
+
+msgid "Integration"
+msgstr "Integración"
+
+msgid "Data to configure the notifications of %s and the scheduled task of the server."
+msgstr "Datos para configurar las notificaciones de %s y la tarea programada del servidor."
+
+msgid "Notification URL"
+msgstr "URL de notificación"
+
+msgid "%s sends the result of each payment to this URL."
+msgstr "%s envía el resultado de cada pago a esta URL."
+
+msgid "Scheduled task"
+msgstr "Tarea programada"
+
+msgid "Run this file with PHP from the server cron to check the orders waiting for the payment result."
+msgstr "Ejecute este archivo con PHP desde el cron del servidor para revisar los pedidos que esperan el resultado del pago."
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copied"
+msgstr "Copiado"
+
+msgid "Test connection"
+msgstr "Probar conexión"
+
+msgid "Testing…"
+msgstr "Probando…"
+
+msgid "A key is already saved. Type a new one only if you want to change it."
+msgstr "Ya hay una clave guardada. Escriba una nueva solo si desea cambiarla."
+
+msgid "Save changes"
+msgstr "Guardar cambios"
+
+msgid "Saving…"
+msgstr "Guardando…"
+
+msgid "Discard"
+msgstr "Descartar"
+
+msgid "You have unsaved changes."
+msgstr "Tiene cambios sin guardar."
+
+msgid "Settings saved."
+msgstr "Configuración guardada."
+
+msgid "The settings could not be saved."
+msgstr "No se pudo guardar la configuración."
+
+msgid "The request failed, try again."
+msgstr "La solicitud falló, inténtelo de nuevo."
+
+msgid "Open the WooCommerce settings page of the payment method"
+msgstr "Abrir la página de ajustes de WooCommerce del medio de pago"
+
+msgid "Day"
+msgstr "Día"
+
+msgid "Level"
+msgstr "Nivel"
+
+msgid "All levels"
+msgstr "Todos los niveles"
+
+msgid "Errors"
+msgstr "Errores"
+
+msgid "Warnings"
+msgstr "Advertencias"
+
+msgid "Information"
+msgstr "Información"
+
+msgid "Debug"
+msgstr "Depuración"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Order, request id, message…"
+msgstr "Pedido, request id, mensaje…"
+
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Download"
+msgstr "Descargar"
+
+msgid "Loading…"
+msgstr "Cargando…"
+
+msgid "There are no log files of the payment method."
+msgstr "No hay archivos de registro del medio de pago."
+
+msgid "Logs are written as files only when the store logs to files. In test environments every event is logged, in production only warnings and errors."
+msgstr "Los registros se escriben como archivos solo cuando la tienda guarda sus registros en archivos. En los ambientes de prueba se registra cada evento, en producción solo las advertencias y los errores."
+
+msgid "Open the WooCommerce logs"
+msgstr "Abrir los registros de WooCommerce"
+
+msgid "No entries match the filters."
+msgstr "Ninguna entrada coincide con los filtros."
+
+msgid "The file is large, only its newest entries are shown. Download it to see everything."
+msgstr "El archivo es grande, solo se muestran sus entradas más recientes. Descárguelo para verlo completo."
+
+msgid "%d entries"
+msgstr "%d entradas"
+
+msgid "Show more"
+msgstr "Ver más"
+
+msgid "Show all"
+msgstr "Ver completo"
+
+msgid "Show less"
+msgstr "Ver menos"
+
+msgid "Copy report"
+msgstr "Copiar informe"
+
+msgid "Report copied, paste it in your message to support."
+msgstr "Informe copiado, péguelo en su mensaje a soporte."
+
+msgid "Correct"
+msgstr "Correcto"
+
+msgid "Review"
+msgstr "Revisar"
+
+msgid "Error"
+msgstr "Error"
+
+msgid "The connection URL of the environment is missing."
+msgstr "Falta la URL de conexión del ambiente."
+
+msgid "Enter the login and the transactional key."
+msgstr "Ingrese el login y la llave transaccional."
+
+msgid "Could not connect to %s: %s"
+msgstr "No se pudo conectar con %s: %s"
+
+msgid "The credentials were rejected: %s"
+msgstr "Las credenciales fueron rechazadas: %s"
+
+msgid "The credentials are valid."
+msgstr "Las credenciales son válidas."
+
+msgid "Server"
+msgstr "Servidor"
+
+msgid "Store"
+msgstr "Tienda"
+
+msgid "PHP version"
+msgstr "Versión de PHP"
+
+msgid "Recommended to connect with the payment service."
+msgstr "Recomendada para conectarse con el servicio de pagos."
+
+msgid "Required."
+msgstr "Requerida."
+
+msgid "Required for secure connections."
+msgstr "Requerida para las conexiones seguras."
+
+msgid "PHP extension %s"
+msgstr "Extensión de PHP %s"
+
+msgid "Installed"
+msgstr "Instalada"
+
+msgid "Missing"
+msgstr "Falta"
+
+msgid "WordPress version"
+msgstr "Versión de WordPress"
+
+msgid "WooCommerce version"
+msgstr "Versión de WooCommerce"
+
+msgid "Order storage"
+msgstr "Almacenamiento de pedidos"
+
+msgid "High-performance order storage (HPOS)"
+msgstr "Almacenamiento de pedidos de alto rendimiento (HPOS)"
+
+msgid "WordPress posts storage"
+msgstr "Almacenamiento en entradas de WordPress"
+
+msgid "Checkout block"
+msgstr "Bloque de checkout"
+
+msgid "Classic checkout (shortcode)"
+msgstr "Checkout clásico (shortcode)"
+
+msgid "Currency"
+msgstr "Moneda"
+
+msgid "Secure connection (HTTPS)"
+msgstr "Conexión segura (HTTPS)"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "No"
+msgstr "No"
+
+msgid "The store must use HTTPS to receive payments in production."
+msgstr "La tienda debe usar HTTPS para recibir pagos en producción."
+
+msgid "Payment method"
+msgstr "Medio de pago"
+
+msgid "Connection and credentials"
+msgstr "Conexión y credenciales"
+
+msgid "Last notification received"
+msgstr "Última notificación recibida"
+
+msgid "%s notifies each payment result to the notification URL. If none arrive, check that the URL is reachable from the internet."
+msgstr "%s notifica el resultado de cada pago a la URL de notificación. Si no llega ninguna, revise que la URL sea accesible desde internet."
+
+msgid "Orders waiting for the payment result"
+msgstr "Pedidos esperando el resultado del pago"
+
+msgid "Last check of pending orders"
+msgstr "Última revisión de pedidos pendientes"
+
+msgid "Pending orders are checked by the scheduled task, configure it in the server cron with the path of the configuration page."
+msgstr "Los pedidos pendientes los revisa la tarea programada, configúrela en el cron del servidor con la ruta que aparece en la configuración."
+
+msgid "Never"
+msgstr "Nunca"
+
+msgid "%s ago (%s)"
+msgstr "Hace %s (%s)"
+
+msgid "Version %s or higher is required."
+msgstr "Se requiere la versión %s o superior."
+
+msgid "Minimum amount"
+msgstr "Monto mínimo"
+
+msgid "Maximum amount"
+msgstr "Monto máximo"
+
+msgid "Minimum amount to use this payment method"
+msgstr "Monto mínimo para usar este medio de pago"
+
+msgid "Maximum amount to use this payment method"
+msgstr "Monto máximo para usar este medio de pago"
