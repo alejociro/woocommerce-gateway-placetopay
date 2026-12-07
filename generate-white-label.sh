@@ -926,6 +926,9 @@ cleanup_build_files() {
     rm -rf "$work_dir"/*.sh
     rm -rf "$work_dir/tests"
     rm -rf "$work_dir/.claude"
+    rm -rf "$work_dir/node_modules"
+    rm -rf "$work_dir/admin"
+    rm -f "$work_dir/package.json" "$work_dir/package-lock.json" "$work_dir/babel.config.json"
 
     # Limpiar archivos de desarrollo adicionales
     rm -Rf "$work_dir/.phpactor.json"
@@ -1055,6 +1058,11 @@ create_white_label_version_with_php() {
         --exclude='commands/' \
         --exclude='/tests/' \
         --exclude='/.claude/' \
+        --exclude='/node_modules/' \
+        --exclude='/admin/' \
+        --exclude='/package.json' \
+        --exclude='/package-lock.json' \
+        --exclude='/babel.config.json' \
         "$BASE_DIR/" "$work_dir/" 2>/dev/null || true
 
     # Copiar template de CountryConfig.php
@@ -1196,6 +1204,27 @@ create_white_label_version() {
 
 
 # Función principal
+# Compila la página de administración (admin/src -> assets/build) una sola vez para todos los clientes: el código
+# JavaScript es el mismo para todas las marcas, los datos de cada una los envía el PHP.
+# Con SKIP_JS_BUILD=1 usa lo que ya está compilado en assets/build (lo usa tests/e2e/verify.sh, que compila antes).
+build_admin_assets() {
+    if [[ "${SKIP_JS_BUILD:-0}" == "1" && -f "$BASE_DIR/assets/build/admin.js" ]]; then
+        print_status "Usando la página de administración ya compilada (SKIP_JS_BUILD=1)"
+        return 0
+    fi
+
+    if ! command -v npm >/dev/null 2>&1; then
+        print_error "npm no encontrado, es necesario para compilar la página de administración (Node.js 20 o superior)"
+        exit 1
+    fi
+
+    print_status "Compilando la página de administración..."
+    (cd "$BASE_DIR" && npm ci --no-audit --no-fund && npm run build) || {
+        print_error "No se pudo compilar la página de administración"
+        exit 1
+    }
+}
+
 main() {
     local plugin_version="$1"
     print_status "Iniciando proceso de generación de marca blanca..."
@@ -1211,6 +1240,8 @@ main() {
     print_status "Limpiando builds anteriores..."
     rm -rf "$TEMP_DIR" "$OUTPUT_DIR"
     mkdir -p "$TEMP_DIR" "$OUTPUT_DIR"
+
+    build_admin_assets
 
     # Procesar cada configuración de cliente
     for client_key in $(get_all_clients); do
@@ -1289,6 +1320,7 @@ case "${1:-}" in
                 rm -rf "$TEMP_DIR" "$OUTPUT_DIR"
                 mkdir -p "$TEMP_DIR" "$OUTPUT_DIR"
 
+                build_admin_assets
                 create_white_label_version "$1" "${2-untagged}"
 
                 rm -rf "$TEMP_DIR"

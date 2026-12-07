@@ -3,6 +3,7 @@
 namespace PlacetoPay\PaymentMethod;
 
 use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
+use PlacetoPay\PaymentMethod\Admin\AdminPage;
 
 if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly
@@ -78,6 +79,8 @@ class WC_Gateway_PlacetoPay
         add_action('woocommerce_checkout_process', [$gateway_instance, 'checkoutFieldProcess']);
 
         add_action('woocommerce_before_account_orders', [$this, 'notificationReturnPage']);
+
+        (new AdminPage($gateway_instance, $file))->register();
 
         if ($gateway_full_class::validateVersionSupportBlocks()) {
             add_action('plugins_loaded', [$this, 'blocks_woocommerce_my_gateway'], 0);
@@ -172,11 +175,10 @@ class WC_Gateway_PlacetoPay
      */
     public function actionLinksPlacetopay($links)
     {
-        $client_id = CountryConfig::CLIENT_ID;
         $customLinks = [
             'settings' => sprintf(
                 '<a href="%s">%s</a>',
-                admin_url('admin.php?page=wc-settings&tab=checkout&section=' . $client_id),
+                esc_url(AdminPage::url()),
                 __('Settings', 'woocommerce-gateway-translations')
             )
         ];

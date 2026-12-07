@@ -40,6 +40,12 @@ WooCommerce entry points, the work is done by the services:
 | `src/Payment/PaymentResultHandler.php` | Applies a session result to the order (return, notification and cron) |
 | `src/Notification/NotificationHandler.php` | Notification endpoint: signature validation and processing |
 | `src/Cron/PendingOrdersProcessor.php` | Queries the sessions of the orders still waiting for payment |
+| `src/Admin/AdminPage.php` | Admin page (WooCommerce > client name): menu, assets and REST routes |
+| `src/Admin/SettingsSchema.php` | Settings fields by section, saved with the WooCommerce settings API of the gateway |
+| `src/Admin/ConnectionTester.php` | Tests the credentials against the payment service before saving them |
+| `src/Admin/LogReader.php` | Reads the WooCommerce log files of the gateway |
+| `src/Admin/Diagnostics.php` | Server, store and integration checks of the diagnostics tab |
+| `admin/src/` | React app of the admin page, built to `assets/build/` |
 
 Orders must only be accessed with the order CRUD (`wc_get_order()`, `$order->get_meta()`,
 `$order->update_meta_data()`, `$order->save()`), never with `get_post_meta()`/`update_post_meta()`,
@@ -50,6 +56,25 @@ Changes to the payment flow are verified end to end in a local store with `tests
 
 The WooCommerce functions and hooks with non-obvious behavior used by the plugin (for example the
 stock functions) are described in [WOOCOMMERCE_FUNCTIONS.md](WOOCOMMERCE_FUNCTIONS.md).
+
+### Admin page
+The admin page is a React app with the WordPress components (`@wordpress/components`). React and the
+components are the ones of WordPress, the build only contains the code of the page. It needs Node 20 or higher:
+
+```bash
+npm ci
+npm run build   # or `npm run start` to rebuild on every change
+```
+
+`assets/build/` is not in git, `make compile` (`generate-white-label.sh`) builds it before creating the zips.
+
+- The page must work from the minimum WordPress version of the plugin (6.5): use only components that exist
+  in it. JSX is compiled with `createElement` (`babel.config.json`) because the `react-jsx-runtime` script
+  that the default build requires exists only since WordPress 6.6.
+- The texts are translated in PHP (`src/Admin/AdminStrings.php`, with the `.po` files of the plugin) and
+  sent to the page, so the page needs no JavaScript translation files.
+- The settings are still the WooCommerce settings fields of the gateway (`CountryConfig::getFields()`), each
+  white label shows its own fields. A new field goes to its section in `SettingsSchema::SECTIONS`.
 
 ### Useful file paths
 Log for the plugin in development or testing environment

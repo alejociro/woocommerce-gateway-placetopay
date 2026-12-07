@@ -1,0 +1,89 @@
+<?php
+
+namespace PlacetoPay\PaymentMethod\Admin;
+
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
+
+/**
+ * Texts of the admin page. They are translated here with the translations of the plugin (languages/*.po) and
+ * sent to the page, so the page needs no JavaScript translation files.
+ */
+class AdminStrings
+{
+    public static function all(string $client): array
+    {
+
+        return [
+            'tabSettings' => __('Settings', 'woocommerce-gateway-translations'),
+            'tabLogs' => __('Logs', 'woocommerce-gateway-translations'),
+            'tabDiagnostics' => __('Diagnostics', 'woocommerce-gateway-translations'),
+
+            'enabled' => __('Enabled', 'woocommerce-gateway-translations'),
+            'disabled' => __('Disabled', 'woocommerce-gateway-translations'),
+            'enabledHelp' => sprintf(__('Offer %s as a payment method in the checkout.', 'woocommerce-gateway-translations'), $client),
+            'environment' => __('Environment', 'woocommerce-gateway-translations'),
+
+            'sectionConnection' => __('Connection', 'woocommerce-gateway-translations'),
+            'sectionConnectionHelp' => sprintf(__('Environment and credentials given by %s.', 'woocommerce-gateway-translations'), $client),
+            'sectionCheckout' => __('Checkout', 'woocommerce-gateway-translations'),
+            'sectionCheckoutHelp' => __('How the buyer pays and where they return.', 'woocommerce-gateway-translations'),
+            'sectionAmounts' => __('Amounts and taxes', 'woocommerce-gateway-translations'),
+            'sectionAmountsHelp' => __('Limits of each payment and the taxes sent with it.', 'woocommerce-gateway-translations'),
+            'sectionOther' => __('Other options', 'woocommerce-gateway-translations'),
+            'sectionOtherHelp' => '',
+            'sectionIntegration' => __('Integration', 'woocommerce-gateway-translations'),
+            'sectionIntegrationHelp' => sprintf(__('Data to configure the notifications of %s and the scheduled task of the server.', 'woocommerce-gateway-translations'), $client),
+
+            'notificationUrl' => __('Notification URL', 'woocommerce-gateway-translations'),
+            'notificationUrlHelp' => sprintf(__('%s sends the result of each payment to this URL.', 'woocommerce-gateway-translations'), $client),
+            'scheduleTaskPath' => __('Scheduled task', 'woocommerce-gateway-translations'),
+            'scheduleTaskPathHelp' => __('Run this file with PHP from the server cron to check the orders waiting for the payment result.', 'woocommerce-gateway-translations'),
+            'copy' => __('Copy', 'woocommerce-gateway-translations'),
+            'copied' => __('Copied', 'woocommerce-gateway-translations'),
+
+            'testConnection' => __('Test connection', 'woocommerce-gateway-translations'),
+            'testingConnection' => __('Testing…', 'woocommerce-gateway-translations'),
+            'secretSaved' => __('A key is already saved. Type a new one only if you want to change it.', 'woocommerce-gateway-translations'),
+
+            'save' => __('Save changes', 'woocommerce-gateway-translations'),
+            'saving' => __('Saving…', 'woocommerce-gateway-translations'),
+            'discard' => __('Discard', 'woocommerce-gateway-translations'),
+            'unsavedChanges' => __('You have unsaved changes.', 'woocommerce-gateway-translations'),
+            'saved' => __('Settings saved.', 'woocommerce-gateway-translations'),
+            'saveFailed' => __('The settings could not be saved.', 'woocommerce-gateway-translations'),
+            'requestFailed' => __('The request failed, try again.', 'woocommerce-gateway-translations'),
+            'wooCommerceSettings' => __('Open the WooCommerce settings page of the payment method', 'woocommerce-gateway-translations'),
+
+            'logFile' => __('Day', 'woocommerce-gateway-translations'),
+            'logLevel' => __('Level', 'woocommerce-gateway-translations'),
+            'allLevels' => __('All levels', 'woocommerce-gateway-translations'),
+            'levelError' => __('Errors', 'woocommerce-gateway-translations'),
+            'levelWarning' => __('Warnings', 'woocommerce-gateway-translations'),
+            'levelInfo' => __('Information', 'woocommerce-gateway-translations'),
+            'levelDebug' => __('Debug', 'woocommerce-gateway-translations'),
+            'search' => __('Search', 'woocommerce-gateway-translations'),
+            'searchPlaceholder' => __('Order, request id, message…', 'woocommerce-gateway-translations'),
+            'refresh' => __('Refresh', 'woocommerce-gateway-translations'),
+            'download' => __('Download', 'woocommerce-gateway-translations'),
+            'loading' => __('Loading…', 'woocommerce-gateway-translations'),
+            'noLogs' => __('There are no log files of the payment method.', 'woocommerce-gateway-translations'),
+            'noLogsHelp' => __('Logs are written as files only when the store logs to files. In test environments every event is logged, in production only warnings and errors.', 'woocommerce-gateway-translations'),
+            'wooCommerceLogs' => __('Open the WooCommerce logs', 'woocommerce-gateway-translations'),
+            'noEntries' => __('No entries match the filters.', 'woocommerce-gateway-translations'),
+            'truncated' => __('The file is large, only its newest entries are shown. Download it to see everything.', 'woocommerce-gateway-translations'),
+            'entries' => __('%d entries', 'woocommerce-gateway-translations'),
+            'showMore' => __('Show more', 'woocommerce-gateway-translations'),
+            'showAll' => __('Show all', 'woocommerce-gateway-translations'),
+            'showLess' => __('Show less', 'woocommerce-gateway-translations'),
+
+            'copyReport' => __('Copy report', 'woocommerce-gateway-translations'),
+            'reportCopied' => __('Report copied, paste it in your message to support.', 'woocommerce-gateway-translations'),
+            'statusOk' => __('Correct', 'woocommerce-gateway-translations'),
+            'statusWarning' => __('Review', 'woocommerce-gateway-translations'),
+            'statusError' => __('Error', 'woocommerce-gateway-translations'),
+            'statusInfo' => __('Information', 'woocommerce-gateway-translations'),
+        ];
+    }
+}

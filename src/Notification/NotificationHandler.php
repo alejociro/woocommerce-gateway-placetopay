@@ -5,6 +5,7 @@ namespace PlacetoPay\PaymentMethod\Notification;
 use PlacetoPay\PlacetoPaySdk\Enums\StatusType;
 use PlacetoPay\PlacetoPaySdk\PlacetoPay;
 use Exception;
+use PlacetoPay\PaymentMethod\Admin\Diagnostics;
 use PlacetoPay\PaymentMethod\GatewaySettings;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
 use PlacetoPay\PaymentMethod\Order\OrderRepository;
@@ -73,6 +74,8 @@ class NotificationHandler
         if (empty($data['signature']) || empty($requestId) || !$this->hasValidSignature($data)) {
             return $this->response(false);
         }
+
+        Diagnostics::recordNotification();
 
         try {
             $transactionInfo = ($this->client)()->query((int) $requestId);

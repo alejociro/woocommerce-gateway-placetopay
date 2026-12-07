@@ -4,6 +4,7 @@ namespace PlacetoPay\PaymentMethod\Cron;
 
 use PlacetoPay\PlacetoPaySdk\PlacetoPay;
 use Exception;
+use PlacetoPay\PaymentMethod\Admin\Diagnostics;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
 use PlacetoPay\PaymentMethod\Order\OrderMeta;
 use PlacetoPay\PaymentMethod\Order\OrderRepository;
@@ -57,6 +58,8 @@ class PendingOrdersProcessor
 
     public function processAll(): void
     {
+        Diagnostics::recordPendingOrdersCheck();
+
         foreach ($this->orders->findPendingWithPaymentSession($this->paymentMethod) as $order) {
             if (!OrderMeta::hasPendingPayment($order)) {
                 continue;
