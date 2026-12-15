@@ -4,26 +4,26 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dc7fb8beab9346c8cc15cc4609345388",
+    "content-hash": "942ac2158b633c4fb13463236d4a7702",
     "packages": [
         {
             "name": "guzzlehttp/guzzle",
-            "version": "7.17.2",
+            "version": "7.18.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/guzzle.git",
-                "reference": "fb9a458ae0be20eb36c5d16fefdf3ee4e303f080"
+                "reference": "fbb22db4a1b4619163a68dc1a7e9ff24efac63f0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/fb9a458ae0be20eb36c5d16fefdf3ee4e303f080",
-                "reference": "fb9a458ae0be20eb36c5d16fefdf3ee4e303f080",
+                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/fbb22db4a1b4619163a68dc1a7e9ff24efac63f0",
+                "reference": "fbb22db4a1b4619163a68dc1a7e9ff24efac63f0",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
                 "guzzlehttp/promises": "^2.6.2",
-                "guzzlehttp/psr7": "^2.13.6",
+                "guzzlehttp/psr7": "^2.13.7",
                 "php": "^7.2.5 || ^8.0",
                 "psr/http-client": "^1.0",
                 "symfony/deprecation-contracts": "^2.5 || ^3.0",
@@ -36,7 +36,7 @@
                 "bamarni/composer-bin-plugin": "^1.8.2",
                 "ext-curl": "*",
                 "guzzle/client-integration-tests": "3.0.3",
-                "guzzlehttp/test-server": "^0.7",
+                "guzzlehttp/test-server": "^0.8",
                 "php-http/message-factory": "^1.1",
                 "phpunit/phpunit": "^8.5.52 || ^9.6.34",
                 "psr/log": "^1.1 || ^2.0 || ^3.0"
@@ -116,7 +116,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
-                "source": "https://github.com/guzzle/guzzle/tree/7.17.2"
+                "source": "https://github.com/guzzle/guzzle/tree/7.18.0"
             },
             "funding": [
                 {
@@ -132,7 +132,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-01T23:28:22+00:00"
+            "time": "2026-12-10T17:25:01+00:00"
         },
         {
             "name": "guzzlehttp/promises",
@@ -220,16 +220,16 @@
         },
         {
             "name": "guzzlehttp/psr7",
-            "version": "2.13.6",
+            "version": "2.13.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/psr7.git",
-                "reference": "2bd3dccf56e99cdacf74b1ad5e06a08a5a7739f2"
+                "reference": "efbd6638fa19e42cefbe89ed4f3467ed473991bb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/psr7/zipball/2bd3dccf56e99cdacf74b1ad5e06a08a5a7739f2",
-                "reference": "2bd3dccf56e99cdacf74b1ad5e06a08a5a7739f2",
+                "url": "https://api.github.com/repos/guzzle/psr7/zipball/efbd6638fa19e42cefbe89ed4f3467ed473991bb",
+                "reference": "efbd6638fa19e42cefbe89ed4f3467ed473991bb",
                 "shasum": ""
             },
             "require": {
@@ -319,7 +319,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/psr7/issues",
-                "source": "https://github.com/guzzle/psr7/tree/2.13.6"
+                "source": "https://github.com/guzzle/psr7/tree/2.13.7"
             },
             "funding": [
                 {
@@ -335,15 +335,21 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-21T23:48:40+00:00"
+            "time": "2026-12-06T00:13:21+00:00"
         },
         {
             "name": "placetopay/placetopay-sdk",
-            "version": "dev-feautre/86e3n2fwq-add-functionalities",
+            "version": "2.1.0",
             "source": {
                 "type": "git",
-                "url": "/Users/et59866/projects/copper/sdks/sdk-checkout-php",
-                "reference": "68e16d4574d26f184bd61f551acf6f7ede7718da"
+                "url": "https://github.com/placetopay-org/sdk-placetopay-php.git",
+                "reference": "3cadd24b2151717f20bc8ada1b6147926a57999d"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/placetopay-org/sdk-placetopay-php/zipball/3cadd24b2151717f20bc8ada1b6147926a57999d",
+                "reference": "3cadd24b2151717f20bc8ada1b6147926a57999d",
+                "shasum": ""
             },
             "require": {
                 "ext-json": "*",
@@ -361,22 +367,7 @@
                     "PlacetoPay\\PlacetoPaySdk\\": "src/"
                 }
             },
-            "autoload-dev": {
-                "psr-4": {
-                    "PlacetoPay\\PlacetoPaySdk\\Tests\\": "tests/"
-                }
-            },
-            "scripts": {
-                "test": [
-                    "vendor/bin/phpunit"
-                ],
-                "testdox": [
-                    "XDEBUG_MODE=coverage vendor/bin/phpunit --testdox --coverage-clover coverage.xml"
-                ],
-                "php-cs-fixer": [
-                    "vendor/bin/php-cs-fixer fix --stop-on-violation --using-cache=no"
-                ]
-            },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -387,7 +378,11 @@
                 }
             ],
             "description": "PHP SDK to connect with the PlacetoPay Checkout service",
-            "time": "2026-11-23T19:36:28+00:00"
+            "support": {
+                "issues": "https://github.com/placetopay-org/sdk-placetopay-php/issues",
+                "source": "https://github.com/placetopay-org/sdk-placetopay-php/tree/2.1.0"
+            },
+            "time": "2026-12-14T20:41:35+00:00"
         },
         {
             "name": "psr/http-client",
@@ -1016,9 +1011,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "placetopay/placetopay-sdk": 20
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
