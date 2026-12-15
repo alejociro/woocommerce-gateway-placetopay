@@ -894,33 +894,23 @@ install_composer_dependencies() {
     # Instalar dependencias con la versión específica de PHP (línea 21 del Makefile)
     cd "$work_dir"
 
-    hash=`head -c 32 /dev/urandom | md5sum | awk '{print $1}'`
-
-    # Actualizar el nombre del paquete en composer.json para evitar conflictos de autoloader
-    if [[ "$OSTYPE" == "darwin"* ]]; then
-        sed -i '' "s/prestashop-gateway/prestashop-gateway-$hash/g" "$work_dir/composer.json"
-    else
-        sed -i "s/prestashop-gateway/prestashop-gateway-$hash/g" "$work_dir/composer.json"
-    fi
-
     # Verificar si existe el comando php con la versión específica
+    local php_binary="php"
     if command -v "php${php_version}" >/dev/null 2>&1; then
         print_status "Usando php${php_version} para instalar dependencias..."
-        php${php_version} "$(which composer)" install --no-dev 2>&1 | grep -v "^$" || true
+        php_binary="php${php_version}"
     else
         print_warning "php${php_version} no encontrado, usando php por defecto..."
-        php "$(which composer)" install --no-dev 2>&1 | grep -v "^$" || true
     fi
 
-    # Evitar conflictos de spl_autoload
-    sed -i -E "s/ComposerAutoloaderInit([a-zA-Z0-9])/ComposerAutoloaderInit$hash/g" $work_dir/vendor/composer/autoload_real.php
-    sed -i -E "s/ComposerStaticInit([a-zA-Z0-9])/ComposerStaticInit$hash/g" $work_dir/vendor/composer/autoload_real.php
-    sed -i -E "s/'ComposerStaticInit([a-zA-Z0-9])'/'ComposerStaticInit$hash'/g" $work_dir/vendor/composer/autoload_real.php
+    # Evitar conflictos de spl_autoload: cada marca blanca usa un nombre de autoloader propio
+    # (ComposerAutoloaderInit{sufijo}), así varias pueden estar activas en la misma tienda. Composer lo usa al
+    # instalar y al regenerar el autoloader, igual en macOS y Linux.
+    local autoloader_suffix
+    autoloader_suffix=$("$php_binary" -r 'echo bin2hex(random_bytes(16));')
+    "$php_binary" "$(which composer)" config autoloader-suffix "$autoloader_suffix"
 
-    sed -i -E "s/ComposerAutoloaderInit([a-zA-Z0-9])/ComposerAutoloaderInit$hash/g" $work_dir/vendor/composer/autoload_static.php
-    sed -i -E "s/ComposerStaticInit([a-zA-Z0-9])/ComposerStaticInit$hash/g" $work_dir/vendor/composer/autoload_static.php
-
-    sed -i -E "s/ComposerAutoloaderInit([a-zA-Z0-9])/ComposerAutoloaderInit$hash/g" $work_dir/vendor/autoload.php
+    "$php_binary" "$(which composer)" install --no-dev 2>&1 | grep -v "^$" || true
 
     cd "$BASE_DIR"
 }
