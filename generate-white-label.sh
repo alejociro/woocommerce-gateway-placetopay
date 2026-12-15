@@ -283,6 +283,21 @@ get_camel_case_name() {
 }
 
 # Función para reemplazar namespaces en archivos PHP
+# Aplica las expresiones de sed, en orden, a todos los archivos PHP de un directorio con un solo proceso de sed:
+# un proceso por archivo y por expresión hacía muy lenta la generación. Deja archivos .bak que cada paso elimina.
+sed_php_files() {
+    local directory="$1"
+    shift
+    local arguments=()
+    local expression
+
+    for expression in "$@"; do
+        arguments+=(-e "$expression")
+    done
+
+    find "$directory" -type f -name "*.php" -exec sed -i.bak "${arguments[@]}" {} +
+}
+
 replace_namespaces() {
     local work_dir="$1"
     local old_namespace="PlacetoPay\\PaymentMethod"
@@ -296,11 +311,14 @@ replace_namespaces() {
     local new_ns_escaped="$2\\\\PaymentMethod"
 
     for dir in src woocommerce; do
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s|namespace $old_ns_escaped|namespace $new_ns_escaped|g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s|use $old_ns_escaped|use $new_ns_escaped|g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s|\\\\$old_ns_escaped|\\\\$new_ns_escaped|g" {} \;
+        local sed_expressions=(
+            "s|namespace $old_ns_escaped|namespace $new_ns_escaped|g"
+            "s|use $old_ns_escaped|use $new_ns_escaped|g"
+            "s|\\\\$old_ns_escaped|\\\\$new_ns_escaped|g"
 
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s|'$old_ns_escaped|'$new_ns_escaped|g" {} \;
+            "s|'$old_ns_escaped|'$new_ns_escaped|g"
+        )
+        sed_php_files "$work_dir/$dir" "${sed_expressions[@]}"
     done
 
     # También actualizar el namespace en CountryConfig.php (ya copiado)
@@ -365,20 +383,23 @@ replace_class_names() {
 
     for dir in src woocommerce; do
         # Reemplazar declaración de clase
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/^class GatewayMethod /class GatewayMethod${class_suffix} /g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/^class GatewayMethod$/class GatewayMethod${class_suffix}/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/^class GatewayMethod extends/class GatewayMethod${class_suffix} extends/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/GatewayMethod::/GatewayMethod${class_suffix}::/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/new GatewayMethod()/new GatewayMethod${class_suffix}()/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/new GatewayMethod(/new GatewayMethod${class_suffix}(/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/GatewayMethod /GatewayMethod${class_suffix} /g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\[GatewayMethod()\]/[GatewayMethod${class_suffix}()]/g" {} \;
+        local sed_expressions=(
+            "s/^class GatewayMethod /class GatewayMethod${class_suffix} /g"
+            "s/^class GatewayMethod$/class GatewayMethod${class_suffix}/g"
+            "s/^class GatewayMethod extends/class GatewayMethod${class_suffix} extends/g"
+            "s/GatewayMethod::/GatewayMethod${class_suffix}::/g"
+            "s/new GatewayMethod()/new GatewayMethod${class_suffix}()/g"
+            "s/new GatewayMethod(/new GatewayMethod${class_suffix}(/g"
+            "s/GatewayMethod /GatewayMethod${class_suffix} /g"
+            "s/\[GatewayMethod()\]/[GatewayMethod${class_suffix}()]/g"
 
-        # Reemplazar referencias al archivo en require/include/require_once para GatewayMethod
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethod\.php'/'GatewayMethod${class_suffix}.php'/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethod\.php\"/\"GatewayMethod${class_suffix}.php\"/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\. 'GatewayMethod\.php'/\. 'GatewayMethod${class_suffix}.php'/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\. \"GatewayMethod\.php\"/\. \"GatewayMethod${class_suffix}.php\"/g" {} \;
+            # Reemplazar referencias al archivo en require/include/require_once para GatewayMethod
+            "s/'GatewayMethod\.php'/'GatewayMethod${class_suffix}.php'/g"
+            "s/\"GatewayMethod\.php\"/\"GatewayMethod${class_suffix}.php\"/g"
+            "s/\. 'GatewayMethod\.php'/\. 'GatewayMethod${class_suffix}.php'/g"
+            "s/\. \"GatewayMethod\.php\"/\. \"GatewayMethod${class_suffix}.php\"/g"
+        )
+        sed_php_files "$work_dir/$dir" "${sed_expressions[@]}"
 
         # Reemplazar WC_Gateway_PlacetoPay -> WC_Gateway_{Client}
         # Primero renombrar el archivo
@@ -387,14 +408,17 @@ replace_class_names() {
         fi
 
         # Reemplazar declaración de clase y referencias (usar patrones más específicos)
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/^class WC_Gateway_PlacetoPay$/class WC_Gateway_${class_suffix}/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/^class WC_Gateway_PlacetoPay /class WC_Gateway_${class_suffix} /g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/WC_Gateway_PlacetoPay::/WC_Gateway_${class_suffix}::/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/new WC_Gateway_PlacetoPay(/new WC_Gateway_${class_suffix}(/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/WC_Gateway_PlacetoPay /WC_Gateway_${class_suffix} /g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/@var WC_Gateway_PlacetoPay/@var WC_Gateway_${class_suffix}/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/return WC_Gateway_PlacetoPay/return WC_Gateway_${class_suffix}/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/instanceof WC_Gateway_PlacetoPay/instanceof WC_Gateway_${class_suffix}/g" {} \;
+        local sed_expressions=(
+            "s/^class WC_Gateway_PlacetoPay$/class WC_Gateway_${class_suffix}/g"
+            "s/^class WC_Gateway_PlacetoPay /class WC_Gateway_${class_suffix} /g"
+            "s/WC_Gateway_PlacetoPay::/WC_Gateway_${class_suffix}::/g"
+            "s/new WC_Gateway_PlacetoPay(/new WC_Gateway_${class_suffix}(/g"
+            "s/WC_Gateway_PlacetoPay /WC_Gateway_${class_suffix} /g"
+            "s/@var WC_Gateway_PlacetoPay/@var WC_Gateway_${class_suffix}/g"
+            "s/return WC_Gateway_PlacetoPay/return WC_Gateway_${class_suffix}/g"
+            "s/instanceof WC_Gateway_PlacetoPay/instanceof WC_Gateway_${class_suffix}/g"
+        )
+        sed_php_files "$work_dir/$dir" "${sed_expressions[@]}"
 
         # Reemplazar GatewayMethodBlocks -> GatewayMethodBlocks{Client}
         # Primero renombrar el archivo
@@ -403,39 +427,42 @@ replace_class_names() {
         fi
 
         # Reemplazar declaración de clase
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/^class GatewayMethodBlocks /class GatewayMethodBlocks${class_suffix} /g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/^class GatewayMethodBlocks$/class GatewayMethodBlocks${class_suffix}/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/^class GatewayMethodBlocks extends/class GatewayMethodBlocks${class_suffix} extends/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/new GatewayMethodBlocks()/new GatewayMethodBlocks${class_suffix}()/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/new GatewayMethodBlocks(/new GatewayMethodBlocks${class_suffix}(/g" {} \;
+        local sed_expressions=(
+            "s/^class GatewayMethodBlocks /class GatewayMethodBlocks${class_suffix} /g"
+            "s/^class GatewayMethodBlocks$/class GatewayMethodBlocks${class_suffix}/g"
+            "s/^class GatewayMethodBlocks extends/class GatewayMethodBlocks${class_suffix} extends/g"
+            "s/new GatewayMethodBlocks()/new GatewayMethodBlocks${class_suffix}()/g"
+            "s/new GatewayMethodBlocks(/new GatewayMethodBlocks${class_suffix}(/g"
 
-        # Reemplazar referencias al archivo en require/include/require_once
-        # Manejar diferentes formatos: 'GatewayMethodBlocks.php', "GatewayMethodBlocks.php", . 'GatewayMethodBlocks.php', etc.
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethodBlocks\.php'/'GatewayMethodBlocks${class_suffix}.php'/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethodBlocks\.php\"/\"GatewayMethodBlocks${class_suffix}.php\"/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\. 'GatewayMethodBlocks\.php'/\. 'GatewayMethodBlocks${class_suffix}.php'/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\. \"GatewayMethodBlocks\.php\"/\. \"GatewayMethodBlocks${class_suffix}.php\"/g" {} \;
-        # También manejar concatenación sin comillas (caso especial)
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/ GatewayMethodBlocks\.php/ GatewayMethodBlocks${class_suffix}.php/g" {} \;
+            # Reemplazar referencias al archivo en require/include/require_once
+            # Manejar diferentes formatos: 'GatewayMethodBlocks.php', "GatewayMethodBlocks.php", . 'GatewayMethodBlocks.php', etc.
+            "s/'GatewayMethodBlocks\.php'/'GatewayMethodBlocks${class_suffix}.php'/g"
+            "s/\"GatewayMethodBlocks\.php\"/\"GatewayMethodBlocks${class_suffix}.php\"/g"
+            "s/\. 'GatewayMethodBlocks\.php'/\. 'GatewayMethodBlocks${class_suffix}.php'/g"
+            "s/\. \"GatewayMethodBlocks\.php\"/\. \"GatewayMethodBlocks${class_suffix}.php\"/g"
+            # También manejar concatenación sin comillas (caso especial)
+            "s/ GatewayMethodBlocks\.php/ GatewayMethodBlocks${class_suffix}.php/g"
 
-        # Reemplazar nombres de métodos en WC_Gateway_PlacetoPay
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/addPlacetoPayGatewayMethod/add${class_suffix}GatewayMethod/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/actionLinksPlacetopay/actionLinks${class_suffix}/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/->addPlacetoPayGatewayMethod/->add${class_suffix}GatewayMethod/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/->actionLinksPlacetopay/->actionLinks${class_suffix}/g" {} \;
+            # Reemplazar nombres de métodos en WC_Gateway_PlacetoPay
+            "s/addPlacetoPayGatewayMethod/add${class_suffix}GatewayMethod/g"
+            "s/actionLinksPlacetopay/actionLinks${class_suffix}/g"
+            "s/->addPlacetoPayGatewayMethod/->add${class_suffix}GatewayMethod/g"
+            "s/->actionLinksPlacetopay/->actionLinks${class_suffix}/g"
 
-        # Reemplazar referencias a métodos estáticos y constantes
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\[GatewayMethod::class\]/[GatewayMethod${class_suffix}::class]/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\[GatewayMethodBlocks::class\]/[GatewayMethodBlocks${class_suffix}::class]/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/GatewayMethod::class/GatewayMethod${class_suffix}::class/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/GatewayMethod::NOTIFICATION_RETURN_PAGE/GatewayMethod${class_suffix}::NOTIFICATION_RETURN_PAGE/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/GatewayMethod::validateVersionSupportBlocks/GatewayMethod${class_suffix}::validateVersionSupportBlocks/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/GatewayMethod::VERSION/GatewayMethod${class_suffix}::VERSION/g" {} \;
+            # Reemplazar referencias a métodos estáticos y constantes
+            "s/\[GatewayMethod::class\]/[GatewayMethod${class_suffix}::class]/g"
+            "s/\[GatewayMethodBlocks::class\]/[GatewayMethodBlocks${class_suffix}::class]/g"
+            "s/GatewayMethod::class/GatewayMethod${class_suffix}::class/g"
+            "s/GatewayMethod::NOTIFICATION_RETURN_PAGE/GatewayMethod${class_suffix}::NOTIFICATION_RETURN_PAGE/g"
+            "s/GatewayMethod::validateVersionSupportBlocks/GatewayMethod${class_suffix}::validateVersionSupportBlocks/g"
+            "s/GatewayMethod::VERSION/GatewayMethod${class_suffix}::VERSION/g"
 
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\\\\GatewayMethod\\\\/\\\\GatewayMethod${class_suffix}\\\\/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\\\\GatewayMethod::/\\\\GatewayMethod${class_suffix}::/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/\\\\GatewayMethod;/\\\\GatewayMethod${class_suffix};/g" {} \;
-        find "$work_dir/$dir" -type f -name "*.php" -exec sed -i.bak "s/ GatewayMethod::/ GatewayMethod${class_suffix}::/g" {} \;
+            "s/\\\\GatewayMethod\\\\/\\\\GatewayMethod${class_suffix}\\\\/g"
+            "s/\\\\GatewayMethod::/\\\\GatewayMethod${class_suffix}::/g"
+            "s/\\\\GatewayMethod;/\\\\GatewayMethod${class_suffix};/g"
+            "s/ GatewayMethod::/ GatewayMethod${class_suffix}::/g"
+        )
+        sed_php_files "$work_dir/$dir" "${sed_expressions[@]}"
 
         # Limpiar archivos .bak
         find "$work_dir/$dir" -type f -name "*.bak" -delete
@@ -452,70 +479,73 @@ replace_payment_method_ids() {
     print_status "Reemplazando payment method IDs y endpoints para: $client_id"
 
     # Reemplazar payment method ID: 'placetopay' -> '{client_id}'
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\\\$this->id = 'placetopay'/\\\$this->id = '${client_id}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'placetopay'/'${client_id}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"placetopay\"/\"${client_id}\"/g" {} \;
+    local sed_expressions=(
+        "s/\\\$this->id = 'placetopay'/\\\$this->id = '${client_id}'/g"
+        "s/'placetopay'/'${client_id}'/g"
+        "s/\"placetopay\"/\"${client_id}\"/g"
 
-    # Reemplazar ucfirst($client_id) y ucfirst(CountryConfig::CLIENT_ID) con el namespace_name correcto
-    # Esto corrige el problema donde ucfirst('banchile-chile') genera 'Banchile-chile' en lugar de 'BanchileChile'
-    # Reemplazar en concatenaciones de strings: 'GatewayMethod' . ucfirst(...) -> 'GatewayMethod${namespace_name}'
-    # Hacer múltiples reemplazos para cubrir variaciones de espacios alrededor del punto
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethod' \. ucfirst(\\\$client_id)/'GatewayMethod${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethod'\.ucfirst(\\\$client_id)/'GatewayMethod${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethod\" \. ucfirst(\\\$client_id)/\"GatewayMethod${namespace_name}\"/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethod\"\.ucfirst(\\\$client_id)/\"GatewayMethod${namespace_name}\"/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethod' \. ucfirst(CountryConfig::CLIENT_ID)/'GatewayMethod${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethod'\.ucfirst(CountryConfig::CLIENT_ID)/'GatewayMethod${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethod\" \. ucfirst(CountryConfig::CLIENT_ID)/\"GatewayMethod${namespace_name}\"/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethod\"\.ucfirst(CountryConfig::CLIENT_ID)/\"GatewayMethod${namespace_name}\"/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethod' \. ucfirst(\\\\PlacetoPay\\\\PaymentMethod\\\\CountryConfig::CLIENT_ID)/'GatewayMethod${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethod\" \. ucfirst(\\\\PlacetoPay\\\\PaymentMethod\\\\CountryConfig::CLIENT_ID)/\"GatewayMethod${namespace_name}\"/g" {} \;
-    # Reemplazar 'GatewayMethodBlocks' . ucfirst(...) -> 'GatewayMethodBlocks${namespace_name}'
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethodBlocks' \. ucfirst(\\\$client_id)/'GatewayMethodBlocks${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethodBlocks'\.ucfirst(\\\$client_id)/'GatewayMethodBlocks${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethodBlocks\" \. ucfirst(\\\$client_id)/\"GatewayMethodBlocks${namespace_name}\"/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethodBlocks\"\.ucfirst(\\\$client_id)/\"GatewayMethodBlocks${namespace_name}\"/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'GatewayMethodBlocks' \. ucfirst(CountryConfig::CLIENT_ID)/'GatewayMethodBlocks${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"GatewayMethodBlocks\" \. ucfirst(CountryConfig::CLIENT_ID)/\"GatewayMethodBlocks${namespace_name}\"/g" {} \;
-    # Reemplazar 'gatewayData' . ucfirst(...) -> 'gatewayData${namespace_name}' (para JavaScript)
-    # PHP genera: 'gatewayData' . ucfirst($client_id) pero ucfirst('banchile-chile') = 'Banchile-chile' (inválido)
-    # Necesitamos reemplazarlo con 'gatewayDataBanchileChile' (PascalCase completo después de gatewayData)
-    # El namespace_name ya está en PascalCase (BanchileChile), así que solo lo concatenamos
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'gatewayData' \. ucfirst(\\\$client_id)/'gatewayData${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'gatewayData'\.ucfirst(\\\$client_id)/'gatewayData${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"gatewayData\" \. ucfirst(\\\$client_id)/\"gatewayData${namespace_name}\"/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'gatewayData' \. ucfirst(CountryConfig::CLIENT_ID)/'gatewayData${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"gatewayData\" \. ucfirst(CountryConfig::CLIENT_ID)/\"gatewayData${namespace_name}\"/g" {} \;
-    # Reemplazar casos simples de ucfirst(...) sin concatenación (menos común pero posible)
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/ucfirst(\\\$client_id)/'${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/ucfirst(CountryConfig::CLIENT_ID)/'${namespace_name}'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/ucfirst(\\\\PlacetoPay\\\\PaymentMethod\\\\CountryConfig::CLIENT_ID)/'${namespace_name}'/g" {} \;
+        # Reemplazar ucfirst($client_id) y ucfirst(CountryConfig::CLIENT_ID) con el namespace_name correcto
+        # Esto corrige el problema donde ucfirst('banchile-chile') genera 'Banchile-chile' en lugar de 'BanchileChile'
+        # Reemplazar en concatenaciones de strings: 'GatewayMethod' . ucfirst(...) -> 'GatewayMethod${namespace_name}'
+        # Hacer múltiples reemplazos para cubrir variaciones de espacios alrededor del punto
+        "s/'GatewayMethod' \. ucfirst(\\\$client_id)/'GatewayMethod${namespace_name}'/g"
+        "s/'GatewayMethod'\.ucfirst(\\\$client_id)/'GatewayMethod${namespace_name}'/g"
+        "s/\"GatewayMethod\" \. ucfirst(\\\$client_id)/\"GatewayMethod${namespace_name}\"/g"
+        "s/\"GatewayMethod\"\.ucfirst(\\\$client_id)/\"GatewayMethod${namespace_name}\"/g"
+        "s/'GatewayMethod' \. ucfirst(CountryConfig::CLIENT_ID)/'GatewayMethod${namespace_name}'/g"
+        "s/'GatewayMethod'\.ucfirst(CountryConfig::CLIENT_ID)/'GatewayMethod${namespace_name}'/g"
+        "s/\"GatewayMethod\" \. ucfirst(CountryConfig::CLIENT_ID)/\"GatewayMethod${namespace_name}\"/g"
+        "s/\"GatewayMethod\"\.ucfirst(CountryConfig::CLIENT_ID)/\"GatewayMethod${namespace_name}\"/g"
+        "s/'GatewayMethod' \. ucfirst(\\\\PlacetoPay\\\\PaymentMethod\\\\CountryConfig::CLIENT_ID)/'GatewayMethod${namespace_name}'/g"
+        "s/\"GatewayMethod\" \. ucfirst(\\\\PlacetoPay\\\\PaymentMethod\\\\CountryConfig::CLIENT_ID)/\"GatewayMethod${namespace_name}\"/g"
+        # Reemplazar 'GatewayMethodBlocks' . ucfirst(...) -> 'GatewayMethodBlocks${namespace_name}'
+        "s/'GatewayMethodBlocks' \. ucfirst(\\\$client_id)/'GatewayMethodBlocks${namespace_name}'/g"
+        "s/'GatewayMethodBlocks'\.ucfirst(\\\$client_id)/'GatewayMethodBlocks${namespace_name}'/g"
+        "s/\"GatewayMethodBlocks\" \. ucfirst(\\\$client_id)/\"GatewayMethodBlocks${namespace_name}\"/g"
+        "s/\"GatewayMethodBlocks\"\.ucfirst(\\\$client_id)/\"GatewayMethodBlocks${namespace_name}\"/g"
+        "s/'GatewayMethodBlocks' \. ucfirst(CountryConfig::CLIENT_ID)/'GatewayMethodBlocks${namespace_name}'/g"
+        "s/\"GatewayMethodBlocks\" \. ucfirst(CountryConfig::CLIENT_ID)/\"GatewayMethodBlocks${namespace_name}\"/g"
+        # Reemplazar 'gatewayData' . ucfirst(...) -> 'gatewayData${namespace_name}' (para JavaScript)
+        # PHP genera: 'gatewayData' . ucfirst($client_id) pero ucfirst('banchile-chile') = 'Banchile-chile' (inválido)
+        # Necesitamos reemplazarlo con 'gatewayDataBanchileChile' (PascalCase completo después de gatewayData)
+        # El namespace_name ya está en PascalCase (BanchileChile), así que solo lo concatenamos
+        "s/'gatewayData' \. ucfirst(\\\$client_id)/'gatewayData${namespace_name}'/g"
+        "s/'gatewayData'\.ucfirst(\\\$client_id)/'gatewayData${namespace_name}'/g"
+        "s/\"gatewayData\" \. ucfirst(\\\$client_id)/\"gatewayData${namespace_name}\"/g"
+        "s/'gatewayData' \. ucfirst(CountryConfig::CLIENT_ID)/'gatewayData${namespace_name}'/g"
+        "s/\"gatewayData\" \. ucfirst(CountryConfig::CLIENT_ID)/\"gatewayData${namespace_name}\"/g"
+        # Reemplazar casos simples de ucfirst(...) sin concatenación (menos común pero posible)
+        "s/ucfirst(\\\$client_id)/'${namespace_name}'/g"
+        "s/ucfirst(CountryConfig::CLIENT_ID)/'${namespace_name}'/g"
+        "s/ucfirst(\\\\PlacetoPay\\\\PaymentMethod\\\\CountryConfig::CLIENT_ID)/'${namespace_name}'/g"
 
-    # Reemplazar endpoints REST: 'placetopay-payment/v2' -> '{client_id}-payment/v2'
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'placetopay-payment\/v2'/'${client_id}-payment\/v2'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"placetopay-payment\/v2\"/\"${client_id}-payment\/v2\"/g" {} \;
+        # Reemplazar endpoints REST: 'placetopay-payment/v2' -> '{client_id}-payment/v2'
+        "s/'placetopay-payment\/v2'/'${client_id}-payment\/v2'/g"
+        "s/\"placetopay-payment\/v2\"/\"${client_id}-payment\/v2\"/g"
 
-    # Reemplazar NOTIFICATION_RETURN_PAGE específicamente primero (antes de reemplazos genéricos)
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/const NOTIFICATION_RETURN_PAGE = 'placetopay_notification_return_page'/const NOTIFICATION_RETURN_PAGE = '${client_id}_notification_return_page'/g" {} \;
+        # Reemplazar NOTIFICATION_RETURN_PAGE específicamente primero (antes de reemplazos genéricos)
+        "s/const NOTIFICATION_RETURN_PAGE = 'placetopay_notification_return_page'/const NOTIFICATION_RETURN_PAGE = '${client_id}_notification_return_page'/g"
 
-    # Reemplazar hooks y acciones específicos ANTES del reemplazo genérico de 'placetopay_'
-    # Esto evita que se reemplacen strings que ya tienen el client_id
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'placetopay_init'/'${client_id}_init'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"placetopay_init\"/\"${client_id}_init\"/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'placetopay_response'/'${client_id}_response'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"placetopay_response\"/\"${client_id}_response\"/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/'placetopay_notification'/'${client_id}_notification'/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/\"placetopay_notification\"/\"${client_id}_notification\"/g" {} \;
-    # También reemplazar en do_action y add_action sin comillas (ya procesados arriba, pero por si acaso)
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/placetopay_init/${client_id}_init/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/placetopay_response/${client_id}_response/g" {} \;
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/placetopay_notification/${client_id}_notification/g" {} \;
+        # Reemplazar hooks y acciones específicos ANTES del reemplazo genérico de 'placetopay_'
+        # Esto evita que se reemplacen strings que ya tienen el client_id
+        "s/'placetopay_init'/'${client_id}_init'/g"
+        "s/\"placetopay_init\"/\"${client_id}_init\"/g"
+        "s/'placetopay_response'/'${client_id}_response'/g"
+        "s/\"placetopay_response\"/\"${client_id}_response\"/g"
+        "s/'placetopay_notification'/'${client_id}_notification'/g"
+        "s/\"placetopay_notification\"/\"${client_id}_notification\"/g"
+        # También reemplazar en do_action y add_action sin comillas (ya procesados arriba, pero por si acaso)
+        "s/placetopay_init/${client_id}_init/g"
+        "s/placetopay_response/${client_id}_response/g"
+        "s/placetopay_notification/${client_id}_notification/g"
 
-    # NO hacer reemplazo genérico de 'placetopay_' porque ya reemplazamos todos los casos específicos arriba
-    # Si hay otros casos de 'placetopay_' que necesiten reemplazo, deben agregarse específicamente arriba
+        # NO hacer reemplazo genérico de 'placetopay_' porque ya reemplazamos todos los casos específicos arriba
+        # Si hay otros casos de 'placetopay_' que necesiten reemplazo, deben agregarse específicamente arriba
 
-    # Reemplazar sección de configuración en URLs: section=placetopay -> section={client_id}
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/section=placetopay/section=${client_id}/g" {} \;
+        # Reemplazar sección de configuración en URLs: section=placetopay -> section={client_id}
+        "s/section=placetopay/section=${client_id}/g"
+    )
+    sed_php_files "$work_dir/src" "${sed_expressions[@]}"
 
     # Reemplazar en archivo principal (solo settings, NO el dominio de texto)
     if [[ -f "$work_dir"/*.php ]]; then
@@ -534,7 +564,7 @@ replace_payment_method_ids() {
     fi
 
     # Reemplazar también en archivos PHP de src (solo settings, NO el dominio de texto)
-    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/woocommerce_placetopay_settings/woocommerce_${client_id}_settings/g" {} \;
+    find "$work_dir/src" -type f -name "*.php" -exec sed -i.bak "s/woocommerce_placetopay_settings/woocommerce_${client_id}_settings/g" {} +
     find "$work_dir/src" -type f -name "*.bak" -delete
 
     # Limpiar archivos .bak
@@ -746,14 +776,14 @@ replace_text_domain() {
     # en contextos donde sabemos que es seguro (dentro de comillas)
     if [[ "$OSTYPE" == "darwin"* ]]; then
         # Reemplazar 'woocommerce-gateway-translations' con comillas simples
-        find "$work_dir" -type f -name "*.php" -exec sed -i '' "s/'${old_domain}'/'${new_domain}'/g" {} \;
+        find "$work_dir" -type f -name "*.php" -exec sed -i '' "s/'${old_domain}'/'${new_domain}'/g" {} +
         # Reemplazar "woocommerce-gateway-translations" con comillas dobles
-        find "$work_dir" -type f -name "*.php" -exec sed -i '' "s/\"${old_domain}\"/\"${new_domain}\"/g" {} \;
+        find "$work_dir" -type f -name "*.php" -exec sed -i '' "s/\"${old_domain}\"/\"${new_domain}\"/g" {} +
     else
         # Reemplazar 'woocommerce-gateway-translations' con comillas simples
-        find "$work_dir" -type f -name "*.php" -exec sed -i "s/'${old_domain}'/'${new_domain}'/g" {} \;
+        find "$work_dir" -type f -name "*.php" -exec sed -i "s/'${old_domain}'/'${new_domain}'/g" {} +
         # Reemplazar "woocommerce-gateway-translations" con comillas dobles
-        find "$work_dir" -type f -name "*.php" -exec sed -i "s/\"${old_domain}\"/\"${new_domain}\"/g" {} \;
+        find "$work_dir" -type f -name "*.php" -exec sed -i "s/\"${old_domain}\"/\"${new_domain}\"/g" {} +
     fi
 
     # Verificar que el reemplazo funcionó (solo para debug)
@@ -928,6 +958,7 @@ cleanup_build_files() {
     rm -rf "$work_dir/.claude"
     rm -rf "$work_dir/node_modules"
     rm -rf "$work_dir/admin"
+    rm -f "$work_dir/assets/build/.wl-source-hash"
     rm -f "$work_dir/package.json" "$work_dir/package-lock.json" "$work_dir/babel.config.json"
 
     # Limpiar archivos de desarrollo adicionales
@@ -1204,8 +1235,21 @@ create_white_label_version() {
 
 
 # Función principal
+# Huella (sha256) del contenido de los archivos dados, en orden, para saber si cambiaron desde la última vez.
+content_hash() {
+    local hasher="sha256sum"
+    command -v sha256sum >/dev/null 2>&1 || hasher="shasum -a 256"
+
+    find "$@" -type f 2>/dev/null | LC_ALL=C sort | while IFS= read -r file; do
+        printf '%s\n' "$file"
+        cat "$file"
+    done | $hasher | awk '{print $1}'
+}
+
 # Compila la página de administración (admin/src -> assets/build) una sola vez para todos los clientes: el código
 # JavaScript es el mismo para todas las marcas, los datos de cada una los envía el PHP.
+# - npm ci solo corre si package-lock.json cambió desde la última instalación (node_modules/.wl-lock-hash).
+# - La compilación solo corre si cambió el código de la página o sus dependencias (assets/build/.wl-source-hash).
 # Con SKIP_JS_BUILD=1 usa lo que ya está compilado en assets/build (lo usa tests/e2e/verify.sh, que compila antes).
 build_admin_assets() {
     if [[ "${SKIP_JS_BUILD:-0}" == "1" && -f "$BASE_DIR/assets/build/admin.js" ]]; then
@@ -1218,8 +1262,31 @@ build_admin_assets() {
         exit 1
     fi
 
-    print_status "Compilando la página de administración..."
-    (cd "$BASE_DIR" && npm ci --no-audit --no-fund && npm run build) || {
+    (
+        cd "$BASE_DIR" || exit 1
+
+        local lock_hash
+        lock_hash=$(content_hash package-lock.json)
+
+        if [[ -d node_modules && "$(cat node_modules/.wl-lock-hash 2>/dev/null)" == "$lock_hash" ]]; then
+            print_status "Dependencias de Node sin cambios, se omite npm ci"
+        else
+            print_status "Instalando dependencias de Node..."
+            npm ci --no-audit --no-fund || exit 1
+            printf '%s\n' "$lock_hash" > node_modules/.wl-lock-hash
+        fi
+
+        local source_hash
+        source_hash=$(content_hash admin/src package.json package-lock.json babel.config.json)
+
+        if [[ -f assets/build/admin.js && "$(cat assets/build/.wl-source-hash 2>/dev/null)" == "$source_hash" ]]; then
+            print_status "Página de administración sin cambios, se omite la compilación"
+        else
+            print_status "Compilando la página de administración..."
+            npm run build || exit 1
+            printf '%s\n' "$source_hash" > assets/build/.wl-source-hash
+        fi
+    ) || {
         print_error "No se pudo compilar la página de administración"
         exit 1
     }

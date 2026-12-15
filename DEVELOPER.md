@@ -66,7 +66,8 @@ npm ci
 npm run build   # or `npm run start` to rebuild on every change
 ```
 
-`assets/build/` is not in git, `make compile` (`generate-white-label.sh`) builds it before creating the zips.
+`assets/build/` is not in git, `make compile` (`generate-white-label.sh`) builds it once before creating the zips
+of all the clients. It runs `npm ci` only when `package-lock.json` changed and the build only when the page changed.
 
 - The page must work from the minimum WordPress version of the plugin (6.5): use only components that exist
   in it. JSX is compiled with `createElement` (`babel.config.json`) because the `react-jsx-runtime` script
