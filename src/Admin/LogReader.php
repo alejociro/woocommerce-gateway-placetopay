@@ -3,6 +3,7 @@
 namespace PlacetoPay\PaymentMethod\Admin;
 
 use PlacetoPay\PaymentMethod\CountryConfig;
+use PlacetoPay\PaymentMethod\Logger\SensitiveData;
 
 if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly
@@ -119,7 +120,7 @@ class LogReader
 
             if (!preg_match(self::LINE_PATTERN, $line, $matches)) {
                 if ($entries) {
-                    $entries[count($entries) - 1]['message'] .= "\n" . $line;
+                    $entries[count($entries) - 1]['message'] .= "\n" . SensitiveData::maskText($line);
                 }
 
                 continue;
@@ -127,6 +128,8 @@ class LogReader
 
             // WooCommerce adds this context to every message logged with add().
             $message = str_replace(' CONTEXT: {"_legacy":true}', '', $matches[3]);
+            // The files written before the masking existed may have the authentication of the requests.
+            $message = SensitiveData::maskText($message);
 
             $timestamp = strtotime($matches[1]);
 
