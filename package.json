@@ -1,0 +1,15 @@
+{
+  "name": "woocommerce-gateway-placetopay",
+  "private": true,
+  "description": "Admin page of the WooCommerce Placetopay gateway and the browser of the end to end verification",
+  "license": "MIT",
+  "scripts": {
+    "build": "wp-scripts build admin=./admin/src/index.js --output-path=assets/build",
+    "start": "wp-scripts start admin=./admin/src/index.js --output-path=assets/build"
+  },
+  "devDependencies": {
+    "@babel/plugin-transform-react-jsx": "^7.25.0",
+    "@wordpress/scripts": "^31.0.0",
+    "playwright": "^1.65.2"
+  }
+}

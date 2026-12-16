@@ -6,10 +6,10 @@ if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly
 }
 
-use Dnetix\Redirection\Entities\Status;
-use Dnetix\Redirection\Exceptions\PlacetoPayServiceException;
-use Dnetix\Redirection\Message\RedirectInformation;
-use Dnetix\Redirection\PlacetoPay;
+use PlacetoPay\PlacetoPaySdk\Enums\StatusType;
+use PlacetoPay\PlacetoPaySdk\Exceptions\PlacetoPayServiceException;
+use PlacetoPay\PlacetoPaySdk\Message\RedirectInformation;
+use PlacetoPay\PlacetoPaySdk\PlacetoPay;
 use Exception;
 use PlacetoPay\PaymentMethod\Checkout\CheckoutValidator;
 use PlacetoPay\PaymentMethod\Checkout\RedirectionScript;
@@ -312,7 +312,7 @@ class GatewayMethod extends WC_Payment_Gateway
             $this->checkoutValidator()->validateOrder($order);
         }
 
-        if ($paymentStatus === Status::ST_APPROVED_PARTIAL && $order->get_status() === 'pending') {
+        if ($paymentStatus === StatusType::APPROVED_PARTIAL->value && $order->get_status() === 'pending') {
             return [
                 'result' => 'success',
                 'redirect' => urldecode((string) OrderMeta::get($order, OrderMeta::PROCESS_URL))
@@ -430,9 +430,21 @@ class GatewayMethod extends WC_Payment_Gateway
             $requestId = $order ? OrderMeta::get($order, OrderMeta::REQUEST_ID) : '';
 
             if ($requestId) {
-                $transactionInfo = $this->client()->query((string) $requestId);
+                try {
+                    $transactionInfo = $this->client()->query((int) $requestId);
+                } catch (Exception $exception) {
+                    $transactionInfo = null;
+                    $this->logger('Return session query failed', 'response', 'error', [
+                        'event' => 'return.query_failed',
+                        'order_id' => $order->get_id(),
+                        'request_id' => $requestId,
+                        'message' => $exception->getMessage(),
+                    ]);
+                }
 
-                $this->returnProcess($params, $transactionInfo);
+                if ($transactionInfo) {
+                    $this->returnProcess($params, $transactionInfo);
+                }
             }
         }
 
@@ -833,13 +845,11 @@ class GatewayMethod extends WC_Payment_Gateway
         }
 
         try {
-            $this->placetopay = new PlacetoPay([
-                'login' => $this->gatewaySettings->login(),
-                'tranKey' => $this->gatewaySettings->tranKey(),
-                'baseUrl' => $this->gatewaySettings->serviceUrl(),
-                'headers' => $this->getHeaders(),
-                'logger' => $this->gatewayLogger->sdkLogger(),
-            ]);
+            $this->placetopay = $this->clientFor(
+                $this->gatewaySettings->login(),
+                $this->gatewaySettings->tranKey(),
+                $this->gatewaySettings->serviceUrl()
+            );
         } catch (Exception $ex) {
             $this->logger(
                 'PlacetoPay initialization failed',
@@ -857,6 +867,22 @@ class GatewayMethod extends WC_Payment_Gateway
         return $this->placetopay;
     }
 
+    /**
+     * Client with the given credentials, used by client() and to test credentials before they are saved.
+     *
+     * @throws Exception When the credentials or the service url are missing.
+     */
+    public function clientFor(?string $login, ?string $tranKey, ?string $serviceUrl): PlacetoPay
+    {
+        return new PlacetoPay([
+            'login' => $login,
+            'tranKey' => $tranKey,
+            'baseUrl' => $serviceUrl,
+            'headers' => $this->getHeaders(),
+            'logger' => $this->gatewayLogger->sdkLogger(),
+        ]);
+    }
+
     private function getHeaders(): array
     {
         $domain = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? 'localhost');
@@ -871,10 +897,16 @@ class GatewayMethod extends WC_Payment_Gateway
 
     private function resolveServiceUrl(string $environmentMode): ?string
     {
-        if ($environmentMode === Environment::CUSTOM) {
-            $customUrl = $this->get_option('custom_connection_url');
+        return $this->serviceUrlFor($environmentMode, (string) $this->get_option('custom_connection_url'));
+    }
 
-            return empty($customUrl) ? null : $customUrl;
+    /**
+     * Service url of an environment, the custom one uses the given url.
+     */
+    public function serviceUrlFor(string $environmentMode, string $customUrl = ''): ?string
+    {
+        if ($environmentMode === Environment::CUSTOM) {
+            return $customUrl === '' ? null : $customUrl;
         }
 
         $environments = CountryConfig::getEndpoints();

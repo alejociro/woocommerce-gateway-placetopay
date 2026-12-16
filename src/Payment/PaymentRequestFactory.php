@@ -2,7 +2,7 @@
 
 namespace PlacetoPay\PaymentMethod\Payment;
 
-use Dnetix\Redirection\Entities\PaymentModifier;
+use PlacetoPay\PlacetoPaySdk\Entities\PaymentModifier;
 use PlacetoPay\PaymentMethod\Constants\Country;
 use PlacetoPay\PaymentMethod\Constants\Discount;
 use PlacetoPay\PaymentMethod\GatewaySettings;
@@ -108,13 +108,11 @@ class PaymentRequestFactory
         }
 
         return [
-            new PaymentModifier([
-                'type' => PaymentModifier::TYPE_FEDERAL_GOVERNMENT,
-                'code' => $discountCode,
-                'additional' => [
-                    'invoice' => $this->settings->invoice()
-                ]
-            ])
+            new PaymentModifier(
+                type: PaymentModifier::TYPE_FEDERAL_GOVERNMENT,
+                code: $discountCode,
+                additional: ['invoice' => $this->settings->invoice()],
+            )
         ];
     }
 }

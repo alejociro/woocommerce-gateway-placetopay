@@ -3,6 +3,7 @@
 namespace PlacetoPay\PaymentMethod;
 
 use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
+use PlacetoPay\PaymentMethod\Admin\AdminPage;
 use PlacetoPay\PaymentMethod\Order\PromotionTotals;
 
 if (!defined('ABSPATH')) {
@@ -80,6 +81,8 @@ class WC_Gateway_PlacetoPay
 
         add_action('woocommerce_before_account_orders', [$this, 'notificationReturnPage']);
         add_filter('woocommerce_get_order_item_totals', [PromotionTotals::class, 'addRows'], 10, 2);
+
+        (new AdminPage($gateway_instance, $file))->register();
 
         if ($gateway_full_class::validateVersionSupportBlocks()) {
             add_action('plugins_loaded', [$this, 'blocks_woocommerce_my_gateway'], 0);
@@ -174,11 +177,10 @@ class WC_Gateway_PlacetoPay
      */
     public function actionLinksPlacetopay($links)
     {
-        $client_id = CountryConfig::CLIENT_ID;
         $customLinks = [
             'settings' => sprintf(
                 '<a href="%s">%s</a>',
-                admin_url('admin.php?page=wc-settings&tab=checkout&section=' . $client_id),
+                esc_url(AdminPage::url()),
                 __('Settings', 'woocommerce-gateway-translations')
             )
         ];

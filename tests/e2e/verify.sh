@@ -44,10 +44,16 @@ if [[ "$SKIP_INSTALL" -eq 0 ]]; then
     trap 'rm -rf "$BUILD_DIR"' EXIT
 
     echo "Building $PLUGIN_NAME from the working tree..."
+    # The admin page is built in the repository, so node_modules is installed once and not copied.
+    (cd "$REPO_DIR" && { [[ -d node_modules ]] || npm ci --no-audit --no-fund; } && npm run build) > "$BUILD_DIR/admin-build.log" 2>&1 || {
+        echo "The admin page build failed, log:" >&2
+        tail -30 "$BUILD_DIR/admin-build.log" >&2
+        exit 1
+    }
     # The build script deletes builds/, it runs on a copy so the builds of the repository are kept.
-    rsync -a --exclude='builds/' --exclude='temp_builds/' --exclude='vendor/' --exclude='tests/e2e/.state/' \
-        "$REPO_DIR/" "$BUILD_DIR/src/"
-    (cd "$BUILD_DIR/src" && bash generate-white-label.sh "$CLIENT" > "$BUILD_DIR/build.log" 2>&1) || {
+    rsync -a --exclude='builds/' --exclude='temp_builds/' --exclude='vendor/' --exclude='node_modules/' \
+        --exclude='tests/e2e/.state/' "$REPO_DIR/" "$BUILD_DIR/src/"
+    (cd "$BUILD_DIR/src" && SKIP_JS_BUILD=1 bash generate-white-label.sh "$CLIENT" > "$BUILD_DIR/build.log" 2>&1) || {
         echo "The build failed, log:" >&2
         tail -30 "$BUILD_DIR/build.log" >&2
         exit 1

@@ -116,3 +116,19 @@ Used by the plugin in:
 - `src/GatewayMethod.php` (`keepPaymentMethodWhilePaying`): the order of a payment session of the gateway
   keeps the gateway as its payment method, otherwise the order received page, My account and the plugins
   of other gateways treat it as an order of the default saved card's gateway.
+
+## Settings
+
+### `$gateway->set_post_data($data)` and `$gateway->process_admin_options()`
+`process_admin_options()` saves the settings of the gateway from the posted form of the WooCommerce
+payments settings page: for each settings field it reads `$_POST['woocommerce_{gatewayId}_{field}']`,
+validates it with the method of the field type (`validate_checkbox_field()`, `validate_text_field()`, ...)
+and saves all the fields in the option `woocommerce_{gatewayId}_settings`. A checkbox missing from the
+data is saved as `no` and a missing multiselect as `''`. The errors of the validation are in `get_errors()`.
+
+`set_post_data()` replaces `$_POST` as the data read by `process_admin_options()`.
+
+Used by the plugin in:
+- `src/Admin/SettingsSchema.php`: the admin page of the plugin saves the settings with the same validation and
+  in the same option as the WooCommerce settings page, so both pages keep working and the settings of
+  previous versions are kept.

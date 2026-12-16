@@ -2,8 +2,8 @@
 
 namespace PlacetoPay\PaymentMethod\Order;
 
-use Dnetix\Redirection\Entities\Status;
-use Dnetix\Redirection\PlacetoPay;
+use PlacetoPay\PlacetoPaySdk\Enums\StatusType;
+use PlacetoPay\PlacetoPaySdk\PlacetoPay;
 use Exception;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
 use PlacetoPay\PaymentMethod\Payment\PaymentResultHandler;
@@ -16,11 +16,11 @@ if (!defined('ABSPATH')) {
 class UnpaidOrderGuard
 {
     const OPEN_SESSION_STATUSES = [
-        Status::ST_OK,
-        Status::ST_PENDING,
-        Status::ST_PENDING_VALIDATION,
-        Status::ST_APPROVED_PARTIAL,
-        Status::ST_FAILED,
+        StatusType::OK,
+        StatusType::PENDING,
+        StatusType::PENDING_VALIDATION,
+        StatusType::APPROVED_PARTIAL,
+        StatusType::FAILED,
     ];
 
     /**
@@ -68,7 +68,7 @@ class UnpaidOrderGuard
         }
 
         try {
-            $transactionInfo = ($this->client)()->query($requestId);
+            $transactionInfo = ($this->client)()->query((int) $requestId);
         } catch (Exception $exception) {
             $this->logger->log('Unpaid order kept, the session could not be queried', 'cron', 'error', [
                 'event' => 'order.unpaid_query_failed',
@@ -83,7 +83,7 @@ class UnpaidOrderGuard
         $this->results->handle($order, $transactionInfo, true);
 
         $sessionStatus = $transactionInfo->status()->status();
-        $cancel = $order->has_status('pending') && !in_array($sessionStatus, self::OPEN_SESSION_STATUSES, true);
+        $cancel = $order->has_status('pending') && !in_array($transactionInfo->status()->type(), self::OPEN_SESSION_STATUSES, true);
 
         $this->logger->log('Unpaid order checked before cancelling', 'cron', 'info', [
             'event' => 'order.unpaid_checked',
