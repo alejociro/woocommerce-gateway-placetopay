@@ -10,6 +10,10 @@
 - Keep the payment method of the order while the buyer pays, even with a saved card of another gateway.
 - Send the buyer straight to the payment service when the lightbox is not used.
 
+## [3.2.9] - 2026-12-09
+- Resolve currency in detail value
+- Show the promotion discount applied by WebCheckout and the total paid in the order details.
+
 ## [3.2.8] - 2026-12-01
 - Support WooCommerce High-Performance Order Storage (HPOS), keeping the payment meta of previous versions.
 - Save the internal reference of the approved payment as the order transaction id.
