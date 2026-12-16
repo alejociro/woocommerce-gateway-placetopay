@@ -1037,3 +1037,11 @@ msgstr "Monto mínimo para usar este medio de pago"
 
 msgid "Maximum amount to use this payment method"
 msgstr "Monto máximo para usar este medio de pago"
+
+#: woocommerce/order/order-details.php
+msgid "Promotion discount:"
+msgstr "Descuento por promoción:"
+
+#: woocommerce/order/order-details.php
+msgid "Total paid:"
+msgstr "Total pagado:"
