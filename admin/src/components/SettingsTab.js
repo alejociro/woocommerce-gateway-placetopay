@@ -111,11 +111,26 @@ export default function SettingsTab( {
 				</Section>
 			) }
 
-			{ sections.map( ( [ id, title, help ] ) => (
-				<Section key={ id } title={ title } help={ help }>
-					{ renderFields( settings.sections[ id ] ) }
-				</Section>
-			) ) }
+			{ sections.map( ( [ id, title, help ], index ) => {
+				const alone = index === sections.length - 1 && sections.length % 2 === 1;
+
+				return (
+					<Section
+						key={ id }
+						title={ title }
+						help={ help }
+						className={ alone ? 'p2p-admin__card--wide' : '' }
+					>
+						{ alone ? (
+							<div className="p2p-admin__grid">
+								{ renderFields( settings.sections[ id ] ) }
+							</div>
+						) : (
+							renderFields( settings.sections[ id ] )
+						) }
+					</Section>
+				);
+			} ) }
 
 			<Section
 				className="p2p-admin__card--wide"
