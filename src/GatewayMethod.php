@@ -25,7 +25,10 @@ use PlacetoPay\PaymentMethod\Order\UnpaidOrderGuard;
 use PlacetoPay\PaymentMethod\Payment\PaymentNoteFormatter;
 use PlacetoPay\PaymentMethod\Payment\PaymentRequestFactory;
 use PlacetoPay\PaymentMethod\Payment\PaymentResultHandler;
+use PlacetoPay\PaymentMethod\Payment\RefundProcessor;
 use PlacetoPay\PaymentMethod\Payment\TaxResolver;
+use PlacetoPay\PaymentMethod\Transactions\TransactionRecorder;
+use PlacetoPay\PaymentMethod\Transactions\TransactionRepository;
 use WC_HTTPS;
 use WC_Order;
 use WC_Payment_Gateway;
@@ -94,6 +97,11 @@ class GatewayMethod extends WC_Payment_Gateway
      */
     private $resultHandler;
 
+    /**
+     * @var TransactionRecorder|null
+     */
+    private $recorder;
+
     private $payment_button_image;
 
     /**
@@ -121,6 +129,7 @@ class GatewayMethod extends WC_Payment_Gateway
         $this->method_title = CountryConfig::CLIENT;
         $this->method_description = __('Sells online safely and agile', 'woocommerce-gateway-translations');
         $this->has_fields = false;
+        $this->supports = ['products', 'refunds'];
 
         $this->initFormFields();
         $this->settings['endpoint'] = home_url('/wp-json/') . self::getPaymentEndpoint();
@@ -140,6 +149,7 @@ class GatewayMethod extends WC_Payment_Gateway
             'login' => $this->get_option('login'),
             'tran_key' => $this->get_option('tran_key'),
             'service_url' => $this->resolveServiceUrl($environmentMode),
+            'environment' => $environmentMode,
             'test_mode' => $testMode,
             'skip_result' => $this->get_option('skip_result') === 'yes',
             'use_lightbox' => $this->get_option('use_lightbox') === 'yes',
@@ -345,6 +355,8 @@ class GatewayMethod extends WC_Payment_Gateway
                 $order->add_order_note(sprintf(__('Redirecting to %s', 'woocommerce-gateway-translations'), $this->getClient()));
                 $order->save();
 
+                $this->recorder()->sessionCreated($order, $response, $request);
+
                 // The lightbox opens the payment on the receipt page, with redirection the buyer goes straight to it.
                 return [
                     'result' => 'success',
@@ -368,8 +380,12 @@ class GatewayMethod extends WC_Payment_Gateway
 
             throw new PlacetoPayServiceException($response->status()->message());
         } catch (PlacetoPayServiceException $exception) {
+            $this->recorder()->sessionNotCreated($order, $request, $exception->getMessage());
+
             throw new Exception(__('Payment error: ', 'woocommerce-gateway-translations'). $exception->getMessage());
         } catch (Exception $ex) {
+            $this->recorder()->sessionNotCreated($order, $request, $ex->getMessage());
+
             $this->logger(
                 'Unhandled payment exception',
                 'request',
@@ -673,6 +689,65 @@ class GatewayMethod extends WC_Payment_Gateway
 
         return (new UnpaidOrderGuard($this->resultHandler(), $this->gatewayLogger, [$this, 'client'], $this->id))
             ->shouldCancel((bool) $cancel, $order);
+    }
+
+    /**
+     * Refund button of the order: reverses the approved transaction in the service.
+     *
+     * @param int $order_id
+     * @param float|string|null $amount
+     * @param string $reason
+     * @return bool|\WP_Error
+     */
+    public function process_refund($order_id, $amount = null, $reason = '')
+    {
+        $order = wc_get_order($order_id);
+
+        if (!$order instanceof WC_Order) {
+            return false;
+        }
+
+        return (new RefundProcessor([$this, 'client'], new TransactionRepository(), $this->gatewayLogger, $this->getClient()))
+            ->refund($order, (float) ($amount ?? $order->get_remaining_refund_amount()), (string) $reason);
+    }
+
+    /**
+     * Queries the payment session of the order and applies its result, as the notification does.
+     *
+     * @return string Status of the session.
+     * @throws Exception When the order has no payment session or the query fails.
+     */
+    public function queryPaymentStatus(WC_Order $order): string
+    {
+        $requestId = (int) OrderMeta::get($order, OrderMeta::REQUEST_ID);
+
+        if (!$requestId) {
+            throw new Exception('The order has no payment session.');
+        }
+
+        try {
+            $session = $this->client()->query($requestId);
+        } catch (Exception $exception) {
+            $this->logger('Status query failed', 'admin', 'error', [
+                'event' => 'admin.status_query_failed',
+                'order_id' => $order->get_id(),
+                'request_id' => $requestId,
+                'message' => $exception->getMessage(),
+            ]);
+
+            throw $exception;
+        }
+
+        $this->logger('Status queried from the order', 'admin', 'info', [
+            'event' => 'admin.status_queried',
+            'order_id' => $order->get_id(),
+            'request_id' => $requestId,
+            'status' => $session->status()->status(),
+        ]);
+
+        $this->resultHandler()->handle($order, $session, true);
+
+        return $session->status()->status();
     }
 
     public static function processPendingOrders(): void
@@ -1007,11 +1082,27 @@ class GatewayMethod extends WC_Payment_Gateway
             $this->resultHandler = new PaymentResultHandler(
                 $this->gatewaySettings,
                 $this->gatewayLogger,
-                new PaymentNoteFormatter()
+                new PaymentNoteFormatter(),
+                $this->recorder()
             );
         }
 
         return $this->resultHandler;
+    }
+
+    public function recorder(): TransactionRecorder
+    {
+        if ($this->recorder === null) {
+            $this->recorder = new TransactionRecorder(
+                new TransactionRepository(),
+                $this->gatewaySettings->environment(),
+                function (string $message, array $context) {
+                    $this->logger($message, 'transactions', 'error', $context);
+                }
+            );
+        }
+
+        return $this->recorder;
     }
 
     private function pendingOrdersProcessor(): PendingOrdersProcessor

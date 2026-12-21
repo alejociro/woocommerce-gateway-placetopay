@@ -17,6 +17,7 @@ class AdminStrings
 
         return [
             'tabSettings' => __('Settings', 'woocommerce-gateway-translations'),
+            'tabTransactions' => __('Transactions', 'woocommerce-gateway-translations'),
             'tabLogs' => __('Logs', 'woocommerce-gateway-translations'),
             'tabDiagnostics' => __('Diagnostics', 'woocommerce-gateway-translations'),
 
@@ -77,6 +78,29 @@ class AdminStrings
             'showMore' => __('Show more', 'woocommerce-gateway-translations'),
             'showAll' => __('Show all', 'woocommerce-gateway-translations'),
             'showLess' => __('Show less', 'woocommerce-gateway-translations'),
+
+            'status' => __('Status', 'woocommerce-gateway-translations'),
+            'allStatuses' => __('All statuses', 'woocommerce-gateway-translations'),
+            'allEnvironments' => __('All environments', 'woocommerce-gateway-translations'),
+            'transactionsSearchPlaceholder' => __('Order, reference, request id, authorization…', 'woocommerce-gateway-translations'),
+            'noTransactions' => __('There are no transactions.', 'woocommerce-gateway-translations'),
+            'noTransactionsHelp' => __('Each payment attempt is listed here from this version on, with its status, amount and the reason when it fails.', 'woocommerce-gateway-translations'),
+            'date' => __('Date', 'woocommerce-gateway-translations'),
+            'order' => __('Order', 'woocommerce-gateway-translations'),
+            'amount' => __('Amount', 'woocommerce-gateway-translations'),
+            'payment' => __('Payment', 'woocommerce-gateway-translations'),
+            'authorization' => __('Authorization', 'woocommerce-gateway-translations'),
+            'installments' => __('%d installments', 'woocommerce-gateway-translations'),
+            'requestId' => __('Request id', 'woocommerce-gateway-translations'),
+            'internalReference' => __('Internal reference', 'woocommerce-gateway-translations'),
+            'reference' => __('Reference', 'woocommerce-gateway-translations'),
+            'message' => __('Message', 'woocommerce-gateway-translations'),
+            'updated' => __('Last update', 'woocommerce-gateway-translations'),
+            'response' => __('Response of the service', 'woocommerce-gateway-translations'),
+            'transactionsCount' => __('%d transactions', 'woocommerce-gateway-translations'),
+            'pageOf' => __('Page %1$d of %2$d', 'woocommerce-gateway-translations'),
+            'previous' => __('Previous', 'woocommerce-gateway-translations'),
+            'next' => __('Next', 'woocommerce-gateway-translations'),
 
             'copyReport' => __('Copy report', 'woocommerce-gateway-translations'),
             'reportCopied' => __('Report copied, paste it in your message to support.', 'woocommerce-gateway-translations'),

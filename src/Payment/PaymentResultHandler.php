@@ -9,6 +9,7 @@ use PlacetoPay\PlacetoPaySdk\Message\RedirectInformation;
 use PlacetoPay\PaymentMethod\GatewaySettings;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
 use PlacetoPay\PaymentMethod\Order\OrderMeta;
+use PlacetoPay\PaymentMethod\Transactions\TransactionRecorder;
 use WC_Order;
 
 if (!defined('ABSPATH')) {
@@ -38,11 +39,21 @@ class PaymentResultHandler
      */
     private $notes;
 
-    public function __construct(GatewaySettings $settings, GatewayLogger $logger, PaymentNoteFormatter $notes)
-    {
+    /**
+     * @var TransactionRecorder
+     */
+    private $recorder;
+
+    public function __construct(
+        GatewaySettings $settings,
+        GatewayLogger $logger,
+        PaymentNoteFormatter $notes,
+        TransactionRecorder $recorder
+    ) {
         $this->settings = $settings;
         $this->logger = $logger;
         $this->notes = $notes;
+        $this->recorder = $recorder;
     }
 
     /**
@@ -52,6 +63,9 @@ class PaymentResultHandler
     {
         $status = $transactionInfo->status()->status();
         $currentPaymentStatus = OrderMeta::get($order, OrderMeta::STATUS);
+
+        // Every read of the session updates its attempt, also when the order was already processed.
+        $this->recorder->sessionResolved($order, $transactionInfo);
 
         if ($isNotification && $currentPaymentStatus === StatusType::APPROVED->value) {
             $this->logger->log('Return already processed for order', 'response', 'info', [

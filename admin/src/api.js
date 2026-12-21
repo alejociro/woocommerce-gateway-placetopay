@@ -1,4 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
+import { addQueryArgs } from '@wordpress/url';
 
 /**
  * REST routes of the admin page, under the namespace of the gateway (one per white label).
@@ -13,6 +14,8 @@ export function createApi( namespace ) {
 			apiFetch( { path: path( 'settings' ), method: 'POST', data: { values } } ),
 		testConnection: ( data ) =>
 			apiFetch( { path: path( 'connection' ), method: 'POST', data } ),
+		transactions: ( query ) =>
+			apiFetch( { path: addQueryArgs( path( 'transactions' ), query ) } ),
 		logs: () => apiFetch( { path: path( 'logs' ) } ),
 		logFile: ( name ) =>
 			apiFetch( { path: path( `logs/${ encodeURIComponent( name ) }` ) } ),

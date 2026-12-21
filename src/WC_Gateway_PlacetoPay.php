@@ -4,7 +4,9 @@ namespace PlacetoPay\PaymentMethod;
 
 use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
 use PlacetoPay\PaymentMethod\Admin\AdminPage;
+use PlacetoPay\PaymentMethod\Admin\OrderPaymentBox;
 use PlacetoPay\PaymentMethod\Order\PromotionTotals;
+use PlacetoPay\PaymentMethod\Transactions\TransactionsTable;
 
 if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly
@@ -61,6 +63,7 @@ class WC_Gateway_PlacetoPay
 
         $this->plugin_file = $file;
         $this->migrateSettings();
+        TransactionsTable::maybeUpgrade();
 
         add_action('before_woocommerce_init', [$this, 'declareFeaturesCompatibility']);
 
@@ -83,6 +86,7 @@ class WC_Gateway_PlacetoPay
         add_filter('woocommerce_get_order_item_totals', [PromotionTotals::class, 'addRows'], 10, 2);
 
         (new AdminPage($gateway_instance, $file))->register();
+        (new OrderPaymentBox($gateway_instance))->register();
 
         if ($gateway_full_class::validateVersionSupportBlocks()) {
             add_action('plugins_loaded', [$this, 'blocks_woocommerce_my_gateway'], 0);

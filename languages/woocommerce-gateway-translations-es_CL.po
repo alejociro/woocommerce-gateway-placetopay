@@ -1043,3 +1043,119 @@ msgstr "Descuento por promoción:"
 #: woocommerce/order/order-details.php
 msgid "Total paid:"
 msgstr "Total pagado:"
+
+msgid "Transactions"
+msgstr "Transacciones"
+
+msgid "All statuses"
+msgstr "Todos los estados"
+
+msgid "All environments"
+msgstr "Todos los ambientes"
+
+msgid "Order, reference, request id, authorization…"
+msgstr "Pedido, referencia, request id, autorización…"
+
+msgid "There are no transactions."
+msgstr "No hay transacciones."
+
+msgid "Each payment attempt is listed here from this version on, with its status, amount and the reason when it fails."
+msgstr "Desde esta versión cada intento de pago aparece aquí, con su estado, el monto y el motivo cuando falla."
+
+msgid "Amount"
+msgstr "Monto"
+
+msgid "Payment"
+msgstr "Pago"
+
+msgid "Authorization"
+msgstr "Autorización"
+
+msgid "%d installments"
+msgstr "%d cuotas"
+
+msgid "Installments"
+msgstr "Cuotas"
+
+msgid "Request id"
+msgstr "Request id"
+
+msgid "Internal reference"
+msgstr "Referencia interna"
+
+msgid "Reference"
+msgstr "Referencia"
+
+msgid "Message"
+msgstr "Mensaje"
+
+msgid "Last update"
+msgstr "Última actualización"
+
+msgid "Response of the service"
+msgstr "Respuesta del servicio"
+
+msgid "%d transactions"
+msgstr "%d transacciones"
+
+msgid "Page %1$d of %2$d"
+msgstr "Página %1$d de %2$d"
+
+msgid "Partially approved"
+msgstr "Aprobada parcialmente"
+
+msgid "In validation"
+msgstr "En validación"
+
+msgid "Rejected"
+msgstr "Rechazada"
+
+msgid "Not created"
+msgstr "No creada"
+
+msgid "Payment with %s"
+msgstr "Pago con %s"
+
+msgid "The payment attempts of this order were made before this version, they are not listed here."
+msgstr "Los intentos de pago de este pedido se hicieron antes de esta versión, no aparecen aquí."
+
+msgid "Query the status in %s"
+msgstr "Consultar el estado en %s"
+
+msgid "You are not allowed to do this."
+msgstr "No tiene permiso para hacer esto."
+
+msgid "The order does not exist."
+msgstr "El pedido no existe."
+
+msgid "The status could not be queried in %s, try again."
+msgstr "No se pudo consultar el estado en %s, intente de nuevo."
+
+msgid "Status queried in %1$s: %2$s."
+msgstr "Estado consultado en %1$s: %2$s."
+
+msgid "%d attempt"
+msgid_plural "%d attempts"
+msgstr[0] "%d intento"
+msgstr[1] "%d intentos"
+
+msgid "The order has no approved payment of %s to refund."
+msgstr "El pedido no tiene un pago aprobado de %s para reembolsar."
+
+msgid "The amount to refund must be greater than zero."
+msgstr "El monto a reembolsar debe ser mayor que cero."
+
+msgid "The amount is greater than the payment %1$s of %2$s, refund the rest from the console of %3$s."
+msgstr "El monto es mayor que el pago %1$s de %2$s, reembolse el resto desde la consola de %3$s."
+
+msgid "The refund could not be requested to %1$s: %2$s"
+msgstr "No se pudo solicitar el reembolso a %1$s: %2$s"
+
+msgid "%1$s rejected the refund: %2$s"
+msgstr "%1$s rechazó el reembolso: %2$s"
+
+msgid "Refund of %1$s approved by %2$s. Authorization: %3$s. Reference: %4$s.%5$s"
+msgstr "Reembolso de %1$s aprobado por %2$s. Autorización: %3$s. Referencia: %4$s.%5$s"
+
+msgid "Reason: %s"
+msgstr "Motivo: %s"

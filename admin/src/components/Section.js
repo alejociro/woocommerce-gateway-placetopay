@@ -10,7 +10,7 @@ export default function Section( { title, help, className = '', children, footer
 					{ help && <p className="p2p-admin__card-help">{ help }</p> }
 				</div>
 			</CardHeader>
-			<CardBody className="p2p-admin__card-body">{ children }</CardBody>
+			{ children && <CardBody className="p2p-admin__card-body">{ children }</CardBody> }
 			{ footer }
 		</Card>
 	);

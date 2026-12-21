@@ -5,6 +5,7 @@ namespace PlacetoPay\PaymentMethod\Admin;
 use PlacetoPay\PaymentMethod\Constants\Environment;
 use PlacetoPay\PaymentMethod\CountryConfig;
 use PlacetoPay\PaymentMethod\GatewayMethod;
+use PlacetoPay\PaymentMethod\Transactions\TransactionRepository;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -26,7 +27,7 @@ class AdminPage
 
     const STYLE_FILE = 'assets/build/style-admin.css';
 
-    const TABS = ['settings', 'logs', 'diagnostics'];
+    const TABS = ['settings', 'transactions', 'logs', 'diagnostics'];
 
     /**
      * @var GatewayMethod
@@ -168,6 +169,12 @@ class AdminPage
             'permission_callback' => $permission,
         ]);
 
+        register_rest_route(self::restNamespace(), '/admin/transactions', [
+            'methods' => 'GET',
+            'callback' => [$this, 'transactions'],
+            'permission_callback' => $permission,
+        ]);
+
         register_rest_route(self::restNamespace(), '/admin/logs', [
             'methods' => 'GET',
             'callback' => [$this, 'logs'],
@@ -209,6 +216,23 @@ class AdminPage
         ));
     }
 
+    public function transactions(WP_REST_Request $request): WP_REST_Response
+    {
+        $filters = [];
+
+        foreach (['search', 'status', 'environment', 'from', 'to'] as $filter) {
+            $filters[$filter] = sanitize_text_field((string) $request->get_param($filter));
+        }
+
+        foreach (['from', 'to'] as $date) {
+            if ($filters[$date] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $filters[$date])) {
+                $filters[$date] = '';
+            }
+        }
+
+        return new WP_REST_Response($this->transactionsView()->search($filters, (int) $request->get_param('page') ?: 1));
+    }
+
     public function logs(): WP_REST_Response
     {
         return new WP_REST_Response(['files' => (new LogReader())->files()]);
@@ -232,6 +256,11 @@ class AdminPage
         ]);
     }
 
+    private function transactionsView(): TransactionsView
+    {
+        return new TransactionsView(new TransactionRepository(), $this->gateway->getEnvironments());
+    }
+
     private function config(): array
     {
         $tab = sanitize_key($_GET['tab'] ?? '');
@@ -244,6 +273,10 @@ class AdminPage
             'productionEnvironment' => Environment::PROD,
             'customEnvironment' => Environment::CUSTOM,
             'settings' => (new SettingsSchema($this->gateway))->toArray(),
+            'transactions' => [
+                'statuses' => self::options(TransactionsView::statusLabels()),
+                'environments' => self::options($this->gateway->getEnvironments()),
+            ],
             'integration' => [
                 'notificationUrl' => self::notificationUrl(),
                 'scheduleTaskPath' => $this->gateway->getScheduleTaskPath(),
@@ -254,5 +287,16 @@ class AdminPage
             ],
             'i18n' => AdminStrings::all($this->gateway->getClient()),
         ];
+    }
+
+    private static function options(array $labels): array
+    {
+        $options = [];
+
+        foreach ($labels as $value => $label) {
+            $options[] = ['value' => (string) $value, 'label' => $label];
+        }
+
+        return $options;
     }
 }

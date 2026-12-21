@@ -9,6 +9,7 @@ import { createApi } from './api';
 import Header from './components/Header';
 import SettingsTab from './components/SettingsTab';
 import LogsTab from './components/LogsTab';
+import TransactionsTab from './components/TransactionsTab';
 import DiagnosticsTab from './components/DiagnosticsTab';
 
 const isEqual = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b );
@@ -91,6 +92,7 @@ export default function App( { config } ) {
 
 	const tabs = [
 		{ name: 'settings', title: i18n.tabSettings },
+		{ name: 'transactions', title: i18n.tabTransactions },
 		{ name: 'logs', title: i18n.tabLogs },
 		{ name: 'diagnostics', title: i18n.tabDiagnostics },
 	];
@@ -125,6 +127,10 @@ export default function App( { config } ) {
 				onSelect={ selectTab }
 			>
 				{ ( tab ) => {
+					if ( tab.name === 'transactions' ) {
+						return <TransactionsTab api={ api } config={ config } />;
+					}
+
 					if ( tab.name === 'logs' ) {
 						return <LogsTab api={ api } config={ config } />;
 					}
