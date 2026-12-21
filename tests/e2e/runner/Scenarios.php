@@ -63,6 +63,7 @@ class Scenarios
             'maximum_amount_blocked' => [$this, 'maximumAmountBlocked'],
             'saved_card_of_another_gateway' => [$this, 'savedCardOfAnotherGateway'],
             'approved_return_to_my_orders' => [$this, 'approvedReturnToMyOrders'],
+            'refund_partial_then_total' => [$this, 'refundPartialThenTotal'],
         ];
     }
 
@@ -99,6 +100,18 @@ class Scenarios
 
         $order = $this->store->order($orderId);
         $this->check('approved transaction saved as transaction id', $order->transactionId !== '', $order->transactionId);
+
+        $attempts = $this->store->transactions($orderId);
+        $attempt = $attempts[0] ?? [];
+        $this->check('one attempt recorded', count($attempts) === 1, (string) count($attempts));
+        $this->check(
+            'attempt approved with authorization and internal reference',
+            ($attempt['status'] ?? '') === 'APPROVED'
+                && ($attempt['authorization_code'] ?? '') !== ''
+                && (string) ($attempt['internal_reference'] ?? '') === $order->transactionId
+                && (string) ($attempt['request_id'] ?? '') === $order->requestId,
+            json_encode(array_intersect_key($attempt, array_flip(['status', 'authorization_code', 'internal_reference', 'request_id'])))
+        );
     }
 
     public function approvedThenNotification(): void
@@ -154,6 +167,14 @@ class Scenarios
 
         $this->checkApprovedPage($retryOrderId, $page);
         $this->checkApproved($retryOrderId);
+
+        $rejected = array_values(array_filter(
+            array_merge($this->store->transactions($orderId), $this->store->transactions($retryOrderId)),
+            function ($attempt) {
+                return $attempt['status'] === 'REJECTED';
+            }
+        ));
+        $this->check('rejected attempt recorded with its reason', isset($rejected[0]) && $rejected[0]['message'] !== '', json_encode($rejected));
     }
 
     public function pendingPayment(): void
@@ -301,6 +322,41 @@ class Scenarios
     /**
      * The buyer places the order and reaches the checkout page of the payment service.
      */
+    public function refundPartialThenTotal(): void
+    {
+        $orderId = $this->startPayment();
+
+        $page = $this->browser->pay($this->store->processUrl($orderId), 'approved', $this->current);
+        $this->checkApprovedPage($orderId, $page);
+        $this->checkApproved($orderId);
+
+        $total = $this->store->orderTotal($orderId);
+        $partial = floor($total / 2);
+        $notes = 0;
+
+        // The test environment rejects partial reverses of transactions not reconciled yet (same day).
+        $refund = $this->store->refund($orderId, $partial);
+        $order = $this->store->order($orderId);
+        $this->check('order kept as paid after the partial refund', in_array($order->status, ['processing', 'completed'], true), $order->status);
+
+        if ($refund['refunded']) {
+            $notes++;
+            $this->check('partial refund: reverse saved in the refund', ($refund['detail']['status'] ?? '') === 'APPROVED', json_encode($refund['detail']));
+        } else {
+            $this->record('partial refund rejected by the service', 'INFO', $refund['message']);
+            $this->check('rejected refund: reason shown', $refund['message'] !== '', $refund['message']);
+            $this->check('rejected refund: no refund kept in the order', $this->store->refundedAmount($orderId) === 0.0, (string) $this->store->refundedAmount($orderId));
+        }
+
+        $refund = $this->store->refund($orderId, $total - $this->store->refundedAmount($orderId));
+        $order = $this->store->order($orderId);
+        $notes++;
+        $this->check('refund of the rest approved', $refund['refunded'], $refund['message']);
+        $this->check('reverse saved in the refund', ($refund['detail']['status'] ?? '') === 'APPROVED', json_encode($refund['detail']));
+        $this->check('order refunded', $order->status === 'refunded', $order->status);
+        $this->check('a note for each approved refund', $order->notesContaining('Reembolso de') === $notes, implode(' | ', $order->notes));
+    }
+
     private function startPayment(): int
     {
         $orderId = $this->placeOrder($this->current);

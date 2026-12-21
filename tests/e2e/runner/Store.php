@@ -285,6 +285,53 @@ class Store
     }
 
     /**
+     * Attempts of the order in the transactions table of the gateway, newest first.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function transactions(int $orderId): array
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . str_replace('-', '_', $this->gatewayId) . '_transactions';
+
+        return $wpdb->get_results(
+            $wpdb->prepare("SELECT * FROM {$table} WHERE order_id = %d ORDER BY id DESC", $orderId),
+            ARRAY_A
+        ) ?: [];
+    }
+
+    public function refundedAmount(int $orderId): float
+    {
+        $this->flush();
+
+        return (float) wc_get_order($orderId)->get_total_refunded();
+    }
+
+    /**
+     * Same refund the refund button of the order makes, the gateway reverses the payment.
+     *
+     * @return array{refunded: bool, message: string, detail: mixed}
+     */
+    public function refund(int $orderId, float $amount): array
+    {
+        $refund = wc_create_refund([
+            'order_id' => $orderId,
+            'amount' => $amount,
+            'reason' => 'E2E refund',
+            'refund_payment' => true,
+        ]);
+
+        if (is_wp_error($refund)) {
+            return ['refunded' => false, 'message' => $refund->get_error_message(), 'detail' => null];
+        }
+
+        $this->flush();
+
+        return ['refunded' => true, 'message' => '', 'detail' => wc_get_order($refund->get_id())->get_meta('_p2p_reverse')];
+    }
+
+    /**
      * Same per-order processing the cron runs, limited to one order so other orders of the store are not touched.
      */
     public function runCron(int $orderId): void
