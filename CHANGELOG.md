@@ -11,6 +11,9 @@
 - Send the buyer straight to the payment service when the lightbox is not used.
 - Use the `placetopay/placetopay-sdk` library instead of `dnetix/redirection`.
 - Add the admin page of the plugin (WooCommerce > client name): settings by section, test of the credentials, logs and diagnostics. The settings are kept.
+- Record every payment attempt in a table of each client and list them in the admin page, with filters and search.
+- Show the payment and its attempts in the order, with a button to query the status of the payment.
+- Refund from the order (total or partial) with a reverse of the payment, each refund keeps its result.
 
 ## [3.2.9] - 2026-12-09
 - Resolve currency in detail value

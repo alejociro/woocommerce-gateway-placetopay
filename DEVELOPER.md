@@ -38,6 +38,10 @@ WooCommerce entry points, the work is done by the services:
 | `src/Checkout/RedirectionScript.php` | Redirection or lightbox script on the order pay page |
 | `src/Payment/PaymentRequestFactory.php` | Session request of an order (buyer, amount, taxes, discounts) |
 | `src/Payment/PaymentResultHandler.php` | Applies a session result to the order (return, notification and cron) |
+| `src/Payment/RefundProcessor.php` | Refund button of the order: reverse of the approved transaction, result saved in the meta of each refund |
+| `src/Transactions/TransactionsTable.php` | Table of payment attempts of the white label (`{prefix}{client}_transactions`), created and upgraded when the plugin loads |
+| `src/Transactions/TransactionRepository.php` | Reads, writes and searches the attempts |
+| `src/Transactions/TransactionRecorder.php` | Records each attempt when the session is created and each time its result is read |
 | `src/Notification/NotificationHandler.php` | Notification endpoint: signature validation and processing |
 | `src/Cron/PendingOrdersProcessor.php` | Queries the sessions of the orders still waiting for payment |
 | `src/Admin/AdminPage.php` | Admin page (WooCommerce > client name): menu, assets and REST routes |
@@ -45,6 +49,8 @@ WooCommerce entry points, the work is done by the services:
 | `src/Admin/ConnectionTester.php` | Tests the credentials against the payment service before saving them |
 | `src/Admin/LogReader.php` | Reads the WooCommerce log files of the gateway |
 | `src/Admin/Diagnostics.php` | Server, store and integration checks of the diagnostics tab |
+| `src/Admin/TransactionsView.php` | Attempts as the transactions tab and the order show them |
+| `src/Admin/OrderPaymentBox.php` | Payment box of the order: attempts and query of the session status |
 | `admin/src/` | React app of the admin page, built to `assets/build/` |
 
 Orders must only be accessed with the order CRUD (`wc_get_order()`, `$order->get_meta()`,
