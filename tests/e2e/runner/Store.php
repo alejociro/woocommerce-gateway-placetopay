@@ -301,6 +301,106 @@ class Store
         ) ?: [];
     }
 
+    /**
+     * Enrollments of cards from My account of the buyer, newest first.
+     */
+    public function enrollments(int $customerId): array
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . str_replace('-', '_', $this->gatewayId) . '_transactions';
+
+        return $wpdb->get_results(
+            $wpdb->prepare("SELECT * FROM {$table} WHERE type = 'subscription' AND user_id = %d ORDER BY id DESC", $customerId),
+            ARRAY_A
+        ) ?: [];
+    }
+
+    /**
+     * Cards of the buyer saved with the gateway, of every environment, newest first.
+     *
+     * @return array<int, array{id: int, last4: string, environment: string, hasToken: bool, default: bool}>
+     */
+    public function savedCards(int $customerId): array
+    {
+        $this->flush();
+        $cards = [];
+
+        foreach (\WC_Payment_Tokens::get_tokens(['user_id' => $customerId, 'gateway_id' => $this->gatewayId, 'limit' => -1]) as $token) {
+            $cards[] = [
+                'id' => $token->get_id(),
+                'last4' => $token instanceof \WC_Payment_Token_CC ? $token->get_last4() : '',
+                'environment' => (string) $token->get_meta('environment'),
+                'hasToken' => $token->get_token() !== '',
+                'default' => $token->is_default(),
+            ];
+        }
+
+        usort($cards, function ($a, $b) {
+            return $b['id'] <=> $a['id'];
+        });
+
+        return $cards;
+    }
+
+    /**
+     * Deletes the cards of the buyer only in the store, they stay valid in the service.
+     */
+    public function removeSavedCards(int $customerId): void
+    {
+        global $wpdb;
+
+        foreach ($this->savedCards($customerId) as $card) {
+            $wpdb->delete($wpdb->prefix . 'woocommerce_payment_tokenmeta', ['payment_token_id' => $card['id']]);
+            $wpdb->delete($wpdb->prefix . 'woocommerce_payment_tokens', ['token_id' => $card['id']]);
+        }
+
+        $this->flush();
+    }
+
+    /**
+     * Payment tokens linked to the order.
+     *
+     * @return int[]
+     */
+    public function orderPaymentTokens(int $orderId): array
+    {
+        $this->flush();
+
+        return array_map('intval', wc_get_order($orderId)->get_payment_tokens());
+    }
+
+    public function environment(): string
+    {
+        return (string) $this->gateway()->get_option('enviroment_mode');
+    }
+
+    public function addPaymentMethodUrl(): string
+    {
+        return wc_get_endpoint_url('add-payment-method', '', wc_get_page_permalink('myaccount'));
+    }
+
+    public function paymentMethodsUrl(): string
+    {
+        return wc_get_endpoint_url('payment-methods', '', wc_get_page_permalink('myaccount'));
+    }
+
+    /**
+     * Whether the plugin logged the event for the token.
+     */
+    public function loggedCardEvent(string $event, int $tokenId): bool
+    {
+        foreach (glob(trailingslashit(WC_LOG_DIR) . $this->gatewayId . '-*.log') ?: [] as $file) {
+            foreach (file($file) ?: [] as $line) {
+                if (strpos($line, '"event":"' . $event . '"') !== false && preg_match('/"token_id":' . $tokenId . '[,}]/', $line)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public function refundedAmount(int $orderId): float
     {
         $this->flush();

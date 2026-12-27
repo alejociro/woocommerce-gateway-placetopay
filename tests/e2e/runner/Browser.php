@@ -61,15 +61,47 @@ class Browser
      *
      * @return array{methods?: string[], orderId?: int, processUrl?: string, notices?: string[]}
      */
-    public function checkout(string $checkoutUrl, ?int $productId, string $gatewayId, array $billing, string $screenshot): array
+    /**
+     * @param array{saveCard?: bool, savedToken?: int} $options Save the new card, or pay with a saved one.
+     */
+    public function checkout(string $checkoutUrl, ?int $productId, string $gatewayId, array $billing, string $screenshot, array $options = []): array
     {
-        return $this->send([
+        return $this->send(array_merge([
             'command' => 'checkout',
             'checkout' => $checkoutUrl,
             'product' => $productId,
             'gateway' => $gatewayId,
             'billing' => $billing,
+        ], $options), $screenshot);
+    }
+
+    /**
+     * My account → Add payment method: the buyer enters the card in the payment service.
+     *
+     * @return array{notices?: string[], savedMethods?: string[]}
+     */
+    public function addCard(string $url, string $gatewayId, string $card, string $screenshot): array
+    {
+        if (empty($this->cards[$card]['number'])) {
+            throw new SkipScenario("No {$card} card in tests/e2e/cards.json");
+        }
+
+        return $this->send([
+            'command' => 'addCard',
+            'url' => $url,
+            'gateway' => $gatewayId,
+            'card' => $this->cards[$card]['number'],
+            'expiration' => $this->cards[$card]['expiration'],
+            'cvv' => $this->cards[$card]['cvv'],
         ], $screenshot);
+    }
+
+    /**
+     * My account → Payment methods → Delete.
+     */
+    public function deleteCard(string $url, int $tokenId, string $screenshot): array
+    {
+        return $this->send(['command' => 'deleteCard', 'url' => $url, 'token' => $tokenId], $screenshot);
     }
 
     /**

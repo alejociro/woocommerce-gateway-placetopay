@@ -7,9 +7,15 @@
  * node tests/e2e/browser/buyer.js --store=<url> --login=<user> --password=<pwd> [--headed]
  *
  * Commands ({"command": "...", ...options}):
- *   checkout {checkout, product?, gateway, billing, screenshot}
- *       Adds the product to the cart (when given), fills the checkout form, selects the gateway and places
- *       the order. Ends on the checkout page of the payment service, or on the store when it is not accepted.
+ *   checkout {checkout, product?, gateway, billing, saveCard?, savedToken?, screenshot}
+ *       Adds the product to the cart (when given), fills the checkout form, selects the gateway (or a saved
+ *       card of it) and places the order. Ends on the checkout page of the payment service, on the page the
+ *       store shows after a payment with a saved card, or on the checkout when it is not accepted.
+ *   addCard {url, gateway, card, expiration, cvv, screenshot}
+ *       My account → Add payment method with the gateway: enters the card in the payment service and goes
+ *       back to the saved payment methods of the store.
+ *   deleteCard {url, token, screenshot}
+ *       Deletes the saved card in My account → Payment methods.
  *   pay {url, card?, expiration?, cvv?, amount?, cancel?, noReturn?, screenshot}
  *       Pays (or cancels with "No deseo continuar") and goes back to the store, where it reads the page.
  *   cart
@@ -62,6 +68,15 @@ const storeHost = new URL(storeUrl).host;
                 }
 
                 Object.assign(result, await checkout(page, options));
+            } else if (options.command === 'addCard') {
+                if (!loggedIn) {
+                    await login(page);
+                    loggedIn = true;
+                }
+
+                Object.assign(result, await addCard(page, options));
+            } else if (options.command === 'deleteCard') {
+                Object.assign(result, await deleteCard(page, options));
             } else if (options.command === 'pay') {
                 Object.assign(result, await pay(page, options));
             } else if (options.command === 'cartUpdate') {
@@ -129,7 +144,16 @@ async function checkout(page, options) {
     }
 
     await fillBilling(page, options.billing);
-    await page.locator('#radio-control-wc-payment-method-options-' + options.gateway).check();
+
+    if (options.savedToken) {
+        await page.locator('#radio-control-wc-payment-method-saved-tokens-' + options.savedToken).check();
+    } else {
+        await page.locator('#radio-control-wc-payment-method-options-' + options.gateway).check();
+    }
+
+    if (options.saveCard) {
+        await page.locator('.wc-block-components-payment-methods__save-card-info input[type="checkbox"]').check();
+    }
 
     if (options.screenshot) {
         await page.screenshot({ path: `${options.screenshot}-form.png`, fullPage: true });
@@ -169,6 +193,13 @@ async function checkout(page, options) {
                 return { methods, orderId, receiptPage, processUrl: page.url() };
             }
 
+            // Paid with a saved card: the buyer stays in the store.
+            if (!page.url().startsWith(options.checkout) || await page.locator('.woocommerce-order').count()) {
+                await page.waitForLoadState('networkidle');
+
+                return { methods, orderId, storePage: page.url(), notices: await notices(page), orderPage: await orderPage(page) };
+            }
+
             const errors = await notices(page, '.wc-block-components-notice-banner.is-error, .woocommerce-error');
 
             if (errors.length) {
@@ -183,6 +214,47 @@ async function checkout(page, options) {
     }
 
     throw new Error('Placing the order did not reach the payment service');
+}
+
+async function addCard(page, options) {
+    await page.goto(options.url, { waitUntil: 'networkidle' });
+    await page.locator('#payment_method_' + options.gateway).check();
+    await page.locator('#place_order').click();
+
+    const deadline = Date.now() + 60000;
+
+    while (new URL(page.url()).host === storeHost) {
+        const errors = await notices(page, '.woocommerce-error');
+
+        if (errors.length || Date.now() > deadline) {
+            return { notices: errors };
+        }
+
+        await page.waitForTimeout(500);
+    }
+
+    await page.waitForLoadState('networkidle');
+    const paid = await pay(page, { url: page.url(), card: options.card, expiration: options.expiration, cvv: options.cvv });
+
+    return { ...paid, savedMethods: await savedMethods(page) };
+}
+
+async function deleteCard(page, options) {
+    await page.goto(options.url, { waitUntil: 'networkidle' });
+    await page.locator(`a[href*="delete-payment-method/${ options.token }"]`).click();
+    await page.waitForLoadState('networkidle');
+
+    return { notices: await notices(page), savedMethods: await savedMethods(page) };
+}
+
+/**
+ * Rows of My account → Payment methods.
+ */
+async function savedMethods(page) {
+    return page.$$eval(
+        '.woocommerce-MyAccount-paymentMethods tbody tr, table.account-payment-methods-table tbody tr',
+        (rows) => rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim())
+    ).catch(() => []);
 }
 
 async function fillBilling(page, billing) {
@@ -240,11 +312,20 @@ async function pay(page, options) {
                 await amount.press('Tab');
             }
 
-            await page.getByRole('button', { name: /Tarjeta de Crédito/i }).click();
+            // A session to save a card (no payment) shows the card form directly.
+            if (!await page.locator('#cardNumber').isVisible().catch(() => false)) {
+                await page.getByRole('button', { name: /Tarjeta de Crédito/i }).click();
+            }
+
             await page.locator('#cardNumber').fill(String(options.card));
             await page.locator('#date').fill(String(options.expiration));
             await page.locator('#cvv').fill(String(options.cvv));
-            await page.getByRole('button', { name: /^Pagar/ }).click();
+
+            if (options.screenshot) {
+                await page.screenshot({ path: `${options.screenshot}-card.png`, fullPage: true });
+            }
+
+            await page.getByRole('button', { name: /^(Pagar|Continuar)/ }).click();
         }
 
         if (options.noReturn) {

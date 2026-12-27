@@ -64,6 +64,10 @@ class Scenarios
             'saved_card_of_another_gateway' => [$this, 'savedCardOfAnotherGateway'],
             'approved_return_to_my_orders' => [$this, 'approvedReturnToMyOrders'],
             'refund_partial_then_total' => [$this, 'refundPartialThenTotal'],
+            'save_card_in_checkout' => [$this, 'saveCardInCheckout'],
+            'pay_with_saved_card' => [$this, 'payWithSavedCard'],
+            'add_card_from_my_account' => [$this, 'addCardFromMyAccount'],
+            'delete_saved_card' => [$this, 'deleteSavedCard'],
         ];
     }
 
@@ -357,9 +361,151 @@ class Scenarios
         $this->check('a note for each approved refund', $order->notesContaining('Reembolso de') === $notes, implode(' | ', $order->notes));
     }
 
-    private function startPayment(): int
+    /**
+     * The buyer asks to save the card in the checkout: the card is saved in the payment service first (a session
+     * cannot have a payment and a subscription) and the order is charged with it on the return.
+     */
+    public function saveCardInCheckout(): void
     {
-        $orderId = $this->placeOrder($this->current);
+        $customerId = $this->store->customerId();
+        $this->store->removeSavedCards($customerId);
+
+        $result = $this->browser->checkout(
+            $this->store->checkoutUrl(),
+            $this->productId,
+            $this->store->gatewayId(),
+            $this->store->billingAddress(),
+            "{$this->current}-checkout",
+            ['saveCard' => true]
+        );
+        $orderId = (int) ($result['orderId'] ?? 0);
+
+        if (empty($result['processUrl']) || !$orderId) {
+            throw new \RuntimeException('The order did not reach the payment service: ' . implode(' | ', $result['notices'] ?? []));
+        }
+
+        $order = $this->store->order($orderId);
+        $this->check('while saving the card: order pending', $order->status === 'pending', $order->status);
+        $this->check('while saving the card: stock not reduced', $this->stock() === self::STOCK, (string) $this->stock());
+
+        $page = $this->browser->pay($result['processUrl'], 'approved', $this->current);
+
+        $this->checkApprovedPage($orderId, $page);
+        $this->checkApproved($orderId);
+
+        $cards = $this->store->savedCards($customerId);
+        $card = $cards[0] ?? [];
+        $this->check('one card saved for the buyer', count($cards) === 1, json_encode($cards));
+        $this->check(
+            'card saved with its last digits and environment',
+            ($card['last4'] ?? '') === '1111' && ($card['environment'] ?? '') === $this->store->environment() && !empty($card['hasToken']),
+            json_encode($card)
+        );
+        $this->check('card linked to the order', in_array($card['id'] ?? 0, $this->store->orderPaymentTokens($orderId), true), json_encode($this->store->orderPaymentTokens($orderId)));
+
+        $attempts = $this->store->transactions($orderId);
+        $types = array_column($attempts, 'status', 'type');
+        $this->check(
+            'enrollment and charge of the card recorded in the order',
+            ($types['subscription'] ?? '') === 'APPROVED' && ($types['collect'] ?? '') === 'APPROVED',
+            json_encode($types)
+        );
+        $this->check('token not kept in the record', strpos(implode(' ', array_column($attempts, 'response')), '"value":"****"') !== false, '');
+    }
+
+    /**
+     * The buyer pays with the saved card: no redirection to the payment service.
+     */
+    public function payWithSavedCard(): void
+    {
+        $card = $this->store->savedCards($this->store->customerId())[0] ?? null;
+
+        if (!$card) {
+            throw new SkipScenario('There is no saved card, run save_card_in_checkout first');
+        }
+
+        $result = $this->browser->checkout(
+            $this->store->checkoutUrl(),
+            $this->productId,
+            $this->store->gatewayId(),
+            $this->store->billingAddress(),
+            "{$this->current}-checkout",
+            ['savedToken' => $card['id']]
+        );
+        $orderId = (int) ($result['orderId'] ?? 0);
+
+        $this->check('buyer not sent to the payment service', empty($result['processUrl']), $result['processUrl'] ?? '');
+        $this->check('buyer sent to the order received page', strpos((string) ($result['storePage'] ?? ''), 'order-received') !== false || strpos((string) ($result['storePage'] ?? ''), 'pedido-recibido') !== false, ($result['storePage'] ?? '') . ' ' . implode(' | ', $result['notices'] ?? []));
+
+        if (!$orderId) {
+            throw new \RuntimeException('The order was not placed: ' . implode(' | ', $result['notices'] ?? []));
+        }
+
+        $this->checkOrderPage($orderId, $result, 'processing');
+
+        $this->checkApproved($orderId);
+
+        $attempts = $this->store->transactions($orderId);
+        $attempt = $attempts[0] ?? [];
+        $this->check(
+            'one approved charge of the saved card recorded',
+            count($attempts) === 1 && ($attempt['type'] ?? '') === 'collect' && ($attempt['status'] ?? '') === 'APPROVED' && (int) ($attempt['token_id'] ?? 0) === $card['id'],
+            json_encode(array_intersect_key($attempt, array_flip(['type', 'status', 'token_id', 'message'])))
+        );
+        $this->check('card linked to the order', in_array($card['id'], $this->store->orderPaymentTokens($orderId), true), json_encode($this->store->orderPaymentTokens($orderId)));
+        $this->check('cart emptied after the payment', $this->browser->cartItems() === 0, (string) $this->browser->cartItems());
+    }
+
+    /**
+     * The buyer saves a card from My account, without buying.
+     */
+    public function addCardFromMyAccount(): void
+    {
+        $customerId = $this->store->customerId();
+        $this->store->removeSavedCards($customerId);
+
+        $result = $this->browser->addCard($this->store->addPaymentMethodUrl(), $this->store->gatewayId(), 'approved', $this->current);
+        $this->info('payment methods', ['notices' => $result['notices'] ?? [], 'methods' => $result['savedMethods'] ?? []]);
+
+        $cards = $this->store->savedCards($customerId);
+        $enrollment = $this->store->enrollments($customerId)[0] ?? [];
+
+        $this->check('card saved for the buyer', count($cards) === 1 && $cards[0]['last4'] === '1111', json_encode($cards));
+        $this->check('card listed in My account', count(array_filter($result['savedMethods'] ?? [], function ($row) {
+            return strpos($row, '1111') !== false;
+        })) === 1, implode(' | ', $result['savedMethods'] ?? []));
+        $this->check(
+            'enrollment recorded with the card',
+            ($enrollment['request_id'] ?? null) !== null && (int) ($enrollment['token_id'] ?? 0) === ($cards[0]['id'] ?? -1) && ($enrollment['last_digits'] ?? '') === '1111',
+            json_encode(array_intersect_key($enrollment, array_flip(['status', 'message', 'token_id', 'last_digits', 'request_id'])))
+        );
+    }
+
+    /**
+     * The buyer deletes the saved card in My account: it is invalidated in the payment service too.
+     */
+    public function deleteSavedCard(): void
+    {
+        $customerId = $this->store->customerId();
+        $card = $this->store->savedCards($customerId)[0] ?? null;
+
+        if (!$card) {
+            throw new SkipScenario('There is no saved card, run add_card_from_my_account first');
+        }
+
+        $result = $this->browser->deleteCard($this->store->paymentMethodsUrl(), $card['id'], $this->current);
+        $this->info('payment methods', ['notices' => $result['notices'] ?? [], 'methods' => $result['savedMethods'] ?? []]);
+
+        $this->check('card deleted from the store', !in_array($card['id'], array_column($this->store->savedCards($customerId), 'id'), true), json_encode($this->store->savedCards($customerId)));
+        $this->check('card invalidated in the payment service', $this->store->loggedCardEvent('card.invalidated', $card['id']), 'no card.invalidated in the log of the gateway');
+    }
+
+    /**
+     * @param array{saveCard?: bool} $options
+     */
+    private function startPayment(array $options = []): int
+    {
+        $orderId = $this->placeOrder($this->current, true, $options);
         $order = $this->store->order($orderId);
 
         $this->check('while paying: payment session created', $order->requestId !== '', $order->requestId);
@@ -373,14 +519,15 @@ class Scenarios
     /**
      * @param bool $addToCart false when the buyer pays again with the products already in the cart.
      */
-    private function placeOrder(string $screenshot, bool $addToCart = true): int
+    private function placeOrder(string $screenshot, bool $addToCart = true, array $options = []): int
     {
         $result = $this->browser->checkout(
             $this->store->checkoutUrl(),
             $addToCart ? $this->productId : null,
             $this->store->gatewayId(),
             $this->store->billingAddress(),
-            "{$screenshot}-checkout"
+            "{$screenshot}-checkout",
+            $options
         );
 
         $this->check('gateway offered in the checkout', in_array($this->store->gatewayId(), $result['methods'] ?? [], true), implode(', ', $result['methods'] ?? []));
