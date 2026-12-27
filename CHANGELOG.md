@@ -14,6 +14,10 @@
 - Record every payment attempt in a table of each client and list them in the admin page, with filters and search.
 - Show the payment and its attempts in the order, with a button to query the status of the payment.
 - Refund from the order (total or partial) with a reverse of the payment, each refund keeps its result.
+- Saved cards (setting "Card tokenization", off by default): the buyer saves the card in the checkout or in My account > Payment methods and pays with it without leaving the store. Deleting a card also invalidates it in the payment service. The admin page lists the saved cards and can delete them. The logo of the franchise is shown next to the card in My account, the classic checkout and the admin page.
+- Charge an order only once when two requests with a saved card arrive at the same time (double click, return opened twice).
+- Show the right amount paid and balance of the orders with a partial payment.
+- Keep `placetopay/placetopay-sdk` on the 2.1 series: 2.2.0 moved its classes to other namespaces.
 
 ## [3.2.9] - 2026-12-09
 - Resolve currency in detail value

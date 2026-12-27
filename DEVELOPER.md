@@ -33,15 +33,21 @@ WooCommerce entry points, the work is done by the services:
 | `src/GatewaySettings.php` | Resolved gateway configuration used by the services |
 | `src/Order/OrderMeta.php` | Payment meta keys and HPOS-safe reads (fallback to meta written by versions <= 3.2.x) |
 | `src/Order/OrderRepository.php` | Order queries through `wc_get_order` / `wc_get_orders` |
+| `src/Order/OrderLock.php` | Lock of an order in the database, so simultaneous requests do not charge its saved card twice |
 | `src/Order/UnpaidOrderGuard.php` | Queries the session before WooCommerce cancels an unpaid order |
 | `src/Checkout/CheckoutValidator.php` | Buyer data, amount limits and pending orders validation |
 | `src/Checkout/RedirectionScript.php` | Redirection or lightbox script on the order pay page |
-| `src/Payment/PaymentRequestFactory.php` | Session request of an order (buyer, amount, taxes, discounts) |
+| `src/Payment/PaymentRequestFactory.php` | Data of every request that starts a payment or saves a card: session of an order, charge of a saved card, session to save a card |
+| `src/Payment/PaymentProcessor.php` | Sends the payments of the orders (session or charge of a saved card), records them and updates the order |
 | `src/Payment/PaymentResultHandler.php` | Applies a session result to the order (return, notification and cron) |
 | `src/Payment/RefundProcessor.php` | Refund button of the order: reverse of the approved transaction, result saved in the meta of each refund |
 | `src/Transactions/TransactionsTable.php` | Table of payment attempts of the white label (`{prefix}{client}_transactions`), created and upgraded when the plugin loads |
 | `src/Transactions/TransactionRepository.php` | Reads, writes and searches the attempts |
 | `src/Transactions/TransactionRecorder.php` | Records each attempt when the session is created and each time its result is read |
+| `src/SavedCards/SavedCards.php` | Saved cards as `WC_Payment_Token_CC` (token of the service, franchise, last digits, expiration, environment): save, offer only those of the current environment, invalidate in the service when deleted |
+| `src/SavedCards/CardIcon.php` | Logo of the franchise of a saved card (icons of WooCommerce) for My account, the classic checkout and the admin page |
+| `src/SavedCards/CardEnrollment.php` | Session to save a card (subscription) from My account or from the checkout, and its return |
+| `src/SavedCards/CardEnrollmentResult.php` | Result of the return of the session to save a card |
 | `src/Notification/NotificationHandler.php` | Notification endpoint: signature validation and processing |
 | `src/Cron/PendingOrdersProcessor.php` | Queries the sessions of the orders still waiting for payment |
 | `src/Admin/AdminPage.php` | Admin page (WooCommerce > client name): menu, assets and REST routes |
@@ -51,6 +57,7 @@ WooCommerce entry points, the work is done by the services:
 | `src/Admin/Diagnostics.php` | Server, store and integration checks of the diagnostics tab |
 | `src/Admin/TransactionsView.php` | Attempts as the transactions tab and the order show them |
 | `src/Admin/OrderPaymentBox.php` | Payment box of the order: attempts and query of the session status |
+| `src/Admin/SavedCardsView.php` | Saved cards of the buyers as the saved cards tab shows them |
 | `admin/src/` | React app of the admin page, built to `assets/build/` |
 
 Orders must only be accessed with the order CRUD (`wc_get_order()`, `$order->get_meta()`,
