@@ -27,7 +27,7 @@ class AdminPage
 
     const STYLE_FILE = 'assets/build/style-admin.css';
 
-    const TABS = ['settings', 'transactions', 'logs', 'diagnostics'];
+    const TABS = ['settings', 'transactions', 'cards', 'logs', 'diagnostics'];
 
     /**
      * @var GatewayMethod
@@ -175,6 +175,18 @@ class AdminPage
             'permission_callback' => $permission,
         ]);
 
+        register_rest_route(self::restNamespace(), '/admin/cards', [
+            'methods' => 'GET',
+            'callback' => [$this, 'cards'],
+            'permission_callback' => $permission,
+        ]);
+
+        register_rest_route(self::restNamespace(), '/admin/cards/(?P<id>\d+)', [
+            'methods' => 'DELETE',
+            'callback' => [$this, 'deleteCard'],
+            'permission_callback' => $permission,
+        ]);
+
         register_rest_route(self::restNamespace(), '/admin/logs', [
             'methods' => 'GET',
             'callback' => [$this, 'logs'],
@@ -220,7 +232,7 @@ class AdminPage
     {
         $filters = [];
 
-        foreach (['search', 'status', 'environment', 'from', 'to'] as $filter) {
+        foreach (['search', 'status', 'environment', 'type', 'from', 'to'] as $filter) {
             $filters[$filter] = sanitize_text_field((string) $request->get_param($filter));
         }
 
@@ -231,6 +243,32 @@ class AdminPage
         }
 
         return new WP_REST_Response($this->transactionsView()->search($filters, (int) $request->get_param('page') ?: 1));
+    }
+
+    public function cards(WP_REST_Request $request): WP_REST_Response
+    {
+        return new WP_REST_Response($this->savedCardsView()->search(
+            sanitize_text_field((string) $request->get_param('search')),
+            (int) $request->get_param('page') ?: 1
+        ));
+    }
+
+    public function deleteCard(WP_REST_Request $request): WP_REST_Response
+    {
+        $token = \WC_Payment_Tokens::get((int) $request->get_param('id'));
+
+        if (!$token || $token->get_gateway_id() !== $this->gateway->id) {
+            return new WP_REST_Response(['message' => __('The card does not exist.', 'woocommerce-gateway-translations')], 404);
+        }
+
+        $invalidated = $this->gateway->savedCards()->delete($token);
+
+        return new WP_REST_Response([
+            'message' => $invalidated
+                ? __('Card deleted.', 'woocommerce-gateway-translations')
+                : sprintf(__('Card deleted from the store, %s could not invalidate it. Check the logs.', 'woocommerce-gateway-translations'), $this->gateway->getClient()),
+            'invalidated' => $invalidated,
+        ]);
     }
 
     public function logs(): WP_REST_Response
@@ -256,6 +294,11 @@ class AdminPage
         ]);
     }
 
+    private function savedCardsView(): SavedCardsView
+    {
+        return new SavedCardsView($this->gateway->id, $this->gateway->getEnvironments());
+    }
+
     private function transactionsView(): TransactionsView
     {
         return new TransactionsView(new TransactionRepository(), $this->gateway->getEnvironments());
@@ -273,9 +316,11 @@ class AdminPage
             'productionEnvironment' => Environment::PROD,
             'customEnvironment' => Environment::CUSTOM,
             'settings' => (new SettingsSchema($this->gateway))->toArray(),
+            'savedCardsEnabled' => $this->gateway->supports('tokenization'),
             'transactions' => [
                 'statuses' => self::options(TransactionsView::statusLabels()),
                 'environments' => self::options($this->gateway->getEnvironments()),
+                'types' => self::options(TransactionsView::typeLabels()),
             ],
             'integration' => [
                 'notificationUrl' => self::notificationUrl(),

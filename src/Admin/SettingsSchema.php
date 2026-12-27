@@ -32,6 +32,7 @@ class SettingsSchema
             'payment_button_image',
         ],
         'amounts' => ['minimum_amount', 'maximum_amount', 'taxes_others', 'taxes_ico', 'taxes_ice', 'discount', 'invoice'],
+        'saved_cards' => ['saved_cards'],
     ];
 
     /**

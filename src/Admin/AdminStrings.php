@@ -18,6 +18,7 @@ class AdminStrings
         return [
             'tabSettings' => __('Settings', 'woocommerce-gateway-translations'),
             'tabTransactions' => __('Transactions', 'woocommerce-gateway-translations'),
+            'tabCards' => __('Saved cards', 'woocommerce-gateway-translations'),
             'tabLogs' => __('Logs', 'woocommerce-gateway-translations'),
             'tabDiagnostics' => __('Diagnostics', 'woocommerce-gateway-translations'),
 
@@ -32,6 +33,8 @@ class AdminStrings
             'sectionCheckoutHelp' => __('How the buyer pays and where they return.', 'woocommerce-gateway-translations'),
             'sectionAmounts' => __('Amounts and taxes', 'woocommerce-gateway-translations'),
             'sectionAmountsHelp' => __('Limits of each payment and the taxes sent with it.', 'woocommerce-gateway-translations'),
+            'sectionSavedCards' => __('Card tokenization', 'woocommerce-gateway-translations'),
+            'sectionSavedCardsHelp' => __('Enable the registration of cards (subscription) so the buyers can use them in later payments.', 'woocommerce-gateway-translations'),
             'sectionOther' => __('Other options', 'woocommerce-gateway-translations'),
             'sectionOtherHelp' => '',
             'sectionIntegration' => __('Integration', 'woocommerce-gateway-translations'),
@@ -101,6 +104,20 @@ class AdminStrings
             'pageOf' => __('Page %1$d of %2$d', 'woocommerce-gateway-translations'),
             'previous' => __('Previous', 'woocommerce-gateway-translations'),
             'next' => __('Next', 'woocommerce-gateway-translations'),
+            'type' => __('Type', 'woocommerce-gateway-translations'),
+            'allTypes' => __('All types', 'woocommerce-gateway-translations'),
+            'customer' => __('Customer', 'woocommerce-gateway-translations'),
+
+            'card' => __('Card', 'woocommerce-gateway-translations'),
+            'expiration' => __('Expiration', 'woocommerce-gateway-translations'),
+            'defaultCard' => __('Default', 'woocommerce-gateway-translations'),
+            'deleteCard' => __('Delete', 'woocommerce-gateway-translations'),
+            'deleteCardConfirm' => str_replace('%4$s', $client, __('Delete the card %1$s ending in %2$s of %3$s? It is also deleted in %4$s and the buyer can no longer pay with it.', 'woocommerce-gateway-translations')),
+            'cardsSearchPlaceholder' => __('Customer email or name, last digits…', 'woocommerce-gateway-translations'),
+            'cardsCount' => __('%d cards', 'woocommerce-gateway-translations'),
+            'noCards' => __('There are no saved cards.', 'woocommerce-gateway-translations'),
+            'noCardsHelp' => __('The buyers save their cards in the checkout or in My account → Payment methods, when the saved cards are enabled in the settings.', 'woocommerce-gateway-translations'),
+            'savedCardsDisabled' => __('Card tokenization is disabled in the settings: the buyers cannot save new cards nor pay with the saved ones.', 'woocommerce-gateway-translations'),
 
             'copyReport' => __('Copy report', 'woocommerce-gateway-translations'),
             'reportCopied' => __('Report copied, paste it in your message to support.', 'woocommerce-gateway-translations'),

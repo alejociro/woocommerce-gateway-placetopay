@@ -50,8 +50,14 @@ class GatewayMethodBlocks extends AbstractPaymentMethodType
     {
         return [
             'title' => $this->gateway->title,
-            'description' => $this->gateway->description
+            'description' => $this->gateway->description,
+            'supports' => $this->get_supported_features(),
          ];
+    }
+
+    public function get_supported_features(): array
+    {
+        return array_values(array_filter($this->gateway->supports, [$this->gateway, 'supports']));
     }
 
     public function get_payment_method_script_handles(): array
@@ -99,9 +105,12 @@ class GatewayMethodBlocks extends AbstractPaymentMethodType
             'description' => $this->gateway->description,
             'image' => $this->gateway->icon,
             'id' => $client_id,
+            'supports' => $this->get_supported_features(),
+            'savedCards' => $this->gateway->supports('tokenization'),
             'paymentResultParam' => $this->gateway::paymentResultParam(),
             'paymentResultMessages' => [
                 $this->gateway::PAYMENT_RESULT_REJECTED => $this->gateway::rejectedPaymentMessage(),
+                $this->gateway::PAYMENT_RESULT_CARD_NOT_SAVED => $this->gateway::cardNotSavedMessage(),
             ],
         ];
 

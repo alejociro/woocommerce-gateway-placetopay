@@ -69,4 +69,19 @@ class OrderRepository
             return $order instanceof WC_Order && !empty(OrderMeta::get($order, OrderMeta::REQUEST_ID));
         }));
     }
+
+    /**
+     * The order as it is in the database, another request could have changed it after it was loaded in this one.
+     */
+    public function refresh(WC_Order $order): WC_Order
+    {
+        clean_post_cache($order->get_id());
+        // Only the orders tables have this cache, the store of the posts ignores the call.
+        $order->get_data_store()->clear_cached_data([$order->get_id()]);
+
+        $fresh = new WC_Order($order->get_id());
+        $fresh->read_meta_data(true);
+
+        return $fresh;
+    }
 }

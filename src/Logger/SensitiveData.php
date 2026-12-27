@@ -30,6 +30,11 @@ class SensitiveData
 
     public static function mask(array $data): array
     {
+        // The token of a saved card comes as a list of keyword and value pairs (instrument of the subscription).
+        if (isset($data['keyword'], $data['value']) && in_array($data['keyword'], self::SECRET_KEYS, true) && is_scalar($data['value'])) {
+            $data['value'] = self::MASK;
+        }
+
         foreach ($data as $key => $value) {
             if (is_string($key) && in_array($key, self::SECRET_KEYS, true) && is_scalar($value)) {
                 $data[$key] = self::MASK;
@@ -54,6 +59,14 @@ class SensitiveData
     public static function maskText(string $text): string
     {
         $keys = implode('|', array_merge(self::SECRET_KEYS, self::PARTIAL_KEYS));
+        $secretKeys = implode('|', self::SECRET_KEYS);
+
+        // Keyword and value pairs: "keyword":"token","value":"...".
+        $text = (string) preg_replace(
+            '/((?:\\\\)?"keyword(?:\\\\)?"\s*:\s*(?:\\\\)?"(?:' . $secretKeys . ')(?:\\\\)?"\s*,\s*(?:\\\\)?"value(?:\\\\)?"\s*:\s*(?:\\\\)?")((?:[^"\\\\]|\\\\\/)*)/',
+            '${1}' . self::MASK,
+            $text
+        );
 
         return (string) preg_replace_callback(
             '/((?:\\\\)?"(' . $keys . ')(?:\\\\)?"\s*:\s*(?:\\\\)?")((?:[^"\\\\]|\\\\\/)*)/',

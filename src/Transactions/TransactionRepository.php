@@ -89,6 +89,23 @@ class TransactionRepository
         return $row ? $this->cast($row) : null;
     }
 
+    public function findEnrollment(string $reference, int $userId): ?array
+    {
+        global $wpdb;
+
+        $row = $wpdb->get_row(
+            $wpdb->prepare(
+                'SELECT * FROM ' . TransactionsTable::name() . ' WHERE type = %s AND reference = %s AND user_id = %d ORDER BY id DESC LIMIT 1',
+                TransactionRecorder::TYPE_SUBSCRIPTION,
+                $reference,
+                $userId
+            ),
+            ARRAY_A
+        );
+
+        return $row ? $this->cast($row) : null;
+    }
+
     /**
      * Attempts of an order, newest first.
      */

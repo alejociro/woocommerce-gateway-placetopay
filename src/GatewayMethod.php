@@ -19,14 +19,18 @@ use PlacetoPay\PaymentMethod\Constants\Environment;
 use PlacetoPay\PaymentMethod\Cron\PendingOrdersProcessor;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
 use PlacetoPay\PaymentMethod\Notification\NotificationHandler;
+use PlacetoPay\PaymentMethod\Order\OrderLock;
 use PlacetoPay\PaymentMethod\Order\OrderMeta;
 use PlacetoPay\PaymentMethod\Order\OrderRepository;
 use PlacetoPay\PaymentMethod\Order\UnpaidOrderGuard;
 use PlacetoPay\PaymentMethod\Payment\PaymentNoteFormatter;
+use PlacetoPay\PaymentMethod\Payment\PaymentProcessor;
 use PlacetoPay\PaymentMethod\Payment\PaymentRequestFactory;
 use PlacetoPay\PaymentMethod\Payment\PaymentResultHandler;
 use PlacetoPay\PaymentMethod\Payment\RefundProcessor;
 use PlacetoPay\PaymentMethod\Payment\TaxResolver;
+use PlacetoPay\PaymentMethod\SavedCards\CardEnrollment;
+use PlacetoPay\PaymentMethod\SavedCards\SavedCards;
 use PlacetoPay\PaymentMethod\Transactions\TransactionRecorder;
 use PlacetoPay\PaymentMethod\Transactions\TransactionRepository;
 use WC_HTTPS;
@@ -72,6 +76,11 @@ class GatewayMethod extends WC_Payment_Gateway
     const ALLOWED_SIGNATURE_ALGORITHMS = NotificationHandler::ALLOWED_SIGNATURE_ALGORITHMS;
 
     /**
+     * Value of the payment result parameter of the checkout URL when the card to pay the order was not saved.
+     */
+    const PAYMENT_RESULT_CARD_NOT_SAVED = 'card_not_saved';
+
+    /**
      * @var GatewaySettings
      */
     private $gatewaySettings;
@@ -102,6 +111,11 @@ class GatewayMethod extends WC_Payment_Gateway
      */
     private $recorder;
 
+    /**
+     * @var SavedCards|null
+     */
+    private $savedCards;
+
     private $payment_button_image;
 
     /**
@@ -128,10 +142,15 @@ class GatewayMethod extends WC_Payment_Gateway
         $this->title = CountryConfig::CLIENT;
         $this->method_title = CountryConfig::CLIENT;
         $this->method_description = __('Sells online safely and agile', 'woocommerce-gateway-translations');
-        $this->has_fields = false;
         $this->supports = ['products', 'refunds'];
 
         $this->initFormFields();
+
+        if ($this->get_option('saved_cards') === 'yes') {
+            array_push($this->supports, 'tokenization', 'add_payment_method');
+        }
+
+        $this->has_fields = $this->supports('tokenization');
         $this->settings['endpoint'] = home_url('/wp-json/') . self::getPaymentEndpoint();
 
         $this->description = sprintf(__('Pay securely through %s.', 'woocommerce-gateway-translations'), $this->getClient());
@@ -188,6 +207,8 @@ class GatewayMethod extends WC_Payment_Gateway
         add_filter('woocommerce_cancel_unpaid_order', [$this, 'cancelUnpaidOrder'], 10, 2);
         add_action('woocommerce_store_api_cart_update_order_from_request', [$this, 'keepPaymentMethodWhilePaying']);
         add_action('woocommerce_store_api_checkout_update_order_meta', [$this, 'keepPaymentMethodWhilePaying']);
+        add_action('woocommerce_api_' . $this->getClassName(true) . '_cards', [$this, 'cardEnrollmentReturn']);
+        $this->savedCards()->register();
     }
 
     /**
@@ -196,8 +217,126 @@ class GatewayMethod extends WC_Payment_Gateway
      */
     public function initFormFields()
     {
-        $this->form_fields = include(__DIR__ . '/config/form-fields.php');
+        $this->form_fields = array_merge(include(__DIR__ . '/config/form-fields.php'), $this->savedCardsFields());
         $this->init_settings();
+    }
+
+    /**
+     * Same fields for every white label, the site of the merchant in the service must have the tokenization.
+     */
+    private function savedCardsFields(): array
+    {
+        return [
+            'saved_cards' => [
+                'title' => __('Card tokenization', 'woocommerce-gateway-translations'),
+                'type' => 'checkbox',
+                'label' => __('Allow the buyers to save their cards and pay with them without leaving the store.', 'woocommerce-gateway-translations'),
+                'default' => 'no',
+                'description' => sprintf(
+                    __('The site of the store in %s must have the tokenization enabled.', 'woocommerce-gateway-translations'),
+                    $this->getClient()
+                ),
+            ],
+        ];
+    }
+
+    public function payment_fields()
+    {
+        parent::payment_fields();
+
+        if ($this->supports('tokenization') && is_checkout()) {
+            $this->tokenization_script();
+            $this->saved_payment_methods();
+            $this->save_payment_method_checkbox();
+        }
+    }
+
+    public function add_payment_method()
+    {
+        try {
+            $url = $this->cardEnrollment()->start(get_current_user_id(), $this->cardEnrollmentReturnUrl());
+        } catch (Exception $exception) {
+            wc_add_notice(sprintf(
+                __('The card could not be saved with %1$s: %2$s', 'woocommerce-gateway-translations'),
+                $this->getClient(),
+                $exception->getMessage()
+            ), 'error');
+
+            return ['result' => 'failure'];
+        }
+
+        // Not "success": WooCommerce would show that the card was added before the buyer enters it.
+        return ['result' => 'redirect', 'redirect' => $url];
+    }
+
+    /**
+     * Return of the buyer from the service after entering the card to save. When it was saved in the checkout
+     * the order is charged with it.
+     */
+    public function cardEnrollmentReturn(): void
+    {
+        $userId = get_current_user_id();
+
+        if (!$userId) {
+            auth_redirect();
+        }
+
+        $result = $this->cardEnrollment()->finish($userId, sanitize_text_field(wp_unslash($_GET['reference'] ?? '')));
+        $order = $result->orderId ? wc_get_order($result->orderId) : null;
+
+        if (!$order instanceof WC_Order) {
+            if ($result->token) {
+                wc_add_notice(__('Payment method successfully added.', 'woocommerce'));
+            } else {
+                wc_add_notice($result->message, 'error');
+            }
+
+            wp_safe_redirect(wc_get_account_endpoint_url('payment-methods'));
+            exit;
+        }
+
+        // A reload of the return must not charge the order again.
+        if (!$order->needs_payment() || $result->repeated) {
+            wp_safe_redirect($order->needs_payment() ? wc_get_checkout_url() : $this->paidOrderUrl($order));
+            exit;
+        }
+
+        if (!$result->token) {
+            $this->backToCheckout(self::PAYMENT_RESULT_CARD_NOT_SAVED, $result->message);
+        }
+
+        try {
+            $payment = $this->payWithSavedCard($order, $result->token->get_id());
+        } catch (Exception $exception) {
+            $this->backToCheckout(self::PAYMENT_RESULT_REJECTED, $exception->getMessage());
+        }
+
+        wp_safe_redirect($payment['redirect']);
+        exit;
+    }
+
+    /**
+     * The checkout block does not show the notices of the session (a notice left there makes the next order of
+     * the buyer fail), it shows the message of the result in the URL (block/checkout.js).
+     */
+    private function backToCheckout(string $result, string $message): void
+    {
+        if (!self::usesCheckoutBlock()) {
+            wc_add_notice($message, 'error');
+        }
+
+        wp_safe_redirect(add_query_arg(self::paymentResultParam(), $result, wc_get_checkout_url()));
+        exit;
+    }
+
+    private function cardEnrollmentReturnUrl(): string
+    {
+        return add_query_arg('wc-api', $this->getClassName() . '_cards', home_url('/'));
+    }
+
+    public static function cardNotSavedMessage(): string
+    {
+        return __('Your card was not saved and the order was not charged, you can try again or pay with another payment method.', 'woocommerce-gateway-translations');
     }
 
     public function getImageUrl(): ?string
@@ -329,78 +468,106 @@ class GatewayMethod extends WC_Payment_Gateway
             ];
         }
 
-        $request = (new PaymentRequestFactory($this->gatewaySettings, new TaxResolver($this->gatewaySettings)))
-            ->create($order, $this->getPaymentReturnUrl($order));
+        $tokenId = $this->postedTokenId();
 
-        try {
-            $this->logger(
-                'Sending payment request to: ' . $this->gatewaySettings->serviceUrl(),
-                'request',
-                'info',
-                [
-                    'event' => 'payment.request_start',
-                    'order_id' => $order->get_id(),
-                ]
-            );
-
-            $response = $this->client()->request($request);
-
-            if ($response->isSuccessful()) {
-                // Redirect the client to the processUrl or display it on the JS extension
-                $processUrl = urlencode($response->processUrl());
-
-                $order->update_meta_data(OrderMeta::REQUEST_ID, $response->requestId());
-                $order->update_meta_data(OrderMeta::STATUS, $response->status()->status());
-                $order->update_meta_data(OrderMeta::PROCESS_URL, $processUrl);
-                $order->add_order_note(sprintf(__('Redirecting to %s', 'woocommerce-gateway-translations'), $this->getClient()));
-                $order->save();
-
-                $this->recorder()->sessionCreated($order, $response, $request);
-
-                // The lightbox opens the payment on the receipt page, with redirection the buyer goes straight to it.
-                return [
-                    'result' => 'success',
-                    'redirect' => $this->gatewaySettings->useLightbox()
-                        ? add_query_arg('redirect-url', $processUrl, $order->get_checkout_payment_url(true))
-                        : $response->processUrl(),
-                ];
-            }
-
-            $this->logger(
-                'Payment request failed',
-                'request',
-                'error',
-                [
-                    'event' => 'payment.request_failed',
-                    'order_id' => $order->get_id(),
-                    'status' => $response->status()->status(),
-                    'message' => $response->status()->message(),
-                ]
-            );
-
-            throw new PlacetoPayServiceException($response->status()->message());
-        } catch (PlacetoPayServiceException $exception) {
-            $this->recorder()->sessionNotCreated($order, $request, $exception->getMessage());
-
-            throw new Exception(__('Payment error: ', 'woocommerce-gateway-translations'). $exception->getMessage());
-        } catch (Exception $ex) {
-            $this->recorder()->sessionNotCreated($order, $request, $ex->getMessage());
-
-            $this->logger(
-                'Unhandled payment exception',
-                'request',
-                'error',
-                [
-                    'event' => 'payment.request_exception',
-                    'order_id' => $order->get_id(),
-                    'message' => $ex->getMessage(),
-                ]
-            );
-
-            wc_add_notice(__('Payment error: Server error internal.', 'woocommerce-gateway-translations'), 'error');
+        if ($tokenId) {
+            return $this->payWithSavedCard($order, $tokenId);
         }
 
-        return null;
+        if ($this->wantsToSaveCard($order)) {
+            return $this->saveCardAndPay($order);
+        }
+
+        try {
+            $response = $this->paymentProcessor()->createSession($order, $this->getPaymentReturnUrl($order));
+        } catch (PlacetoPayServiceException $exception) {
+            throw new Exception(__('Payment error: ', 'woocommerce-gateway-translations') . $exception->getMessage());
+        } catch (Exception $exception) {
+            $this->logger('Unhandled payment exception', 'request', 'error', [
+                'event' => 'payment.request_exception',
+                'order_id' => $order->get_id(),
+                'message' => $exception->getMessage(),
+            ]);
+
+            wc_add_notice(__('Payment error: Server error internal.', 'woocommerce-gateway-translations'), 'error');
+
+            return null;
+        }
+
+        // The lightbox opens the payment on the receipt page, with redirection the buyer goes straight to it.
+        return [
+            'result' => 'success',
+            'redirect' => $this->gatewaySettings->useLightbox()
+                ? add_query_arg('redirect-url', urlencode($response->processUrl()), $order->get_checkout_payment_url(true))
+                : $response->processUrl(),
+        ];
+    }
+
+    /**
+     * Id of the saved card chosen in the checkout (`wc-{id}-payment-token`, also sent by the checkout block).
+     */
+    private function postedTokenId(): int
+    {
+        $tokenId = wc_clean(wp_unslash($_POST['wc-' . $this->id . '-payment-token'] ?? ''));
+
+        return $this->supports('tokenization') && $tokenId !== 'new' ? absint($tokenId) : 0;
+    }
+
+    private function wantsToSaveCard(WC_Order $order): bool
+    {
+        $save = $_POST['wc-' . $this->id . '-new-payment-method'] ?? false;
+
+        return $this->supports('tokenization')
+            && $order->get_customer_id() > 0
+            && filter_var($save, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * The buyer asked to save the card in the checkout: the card is saved first in a session of the service
+     * (a session cannot have a payment and a subscription) and the order is charged with it on the return.
+     *
+     * @throws Exception When the session could not be created.
+     */
+    private function saveCardAndPay(WC_Order $order): array
+    {
+        try {
+            $url = $this->cardEnrollment()->start((int) $order->get_customer_id(), $this->cardEnrollmentReturnUrl(), $order);
+        } catch (Exception $exception) {
+            throw new Exception(__('Payment error: ', 'woocommerce-gateway-translations') . $exception->getMessage());
+        }
+
+        $order->add_order_note(sprintf(
+            __('Redirecting to %s to save the card, the order is charged with it on the return.', 'woocommerce-gateway-translations'),
+            $this->getClient()
+        ));
+        $order->save();
+
+        return ['result' => 'success', 'redirect' => $url];
+    }
+
+    /**
+     * @throws Exception When the card cannot be used or the charge is not approved.
+     */
+    private function payWithSavedCard(WC_Order $order, int $tokenId): array
+    {
+        $token = $this->savedCards()->find($tokenId, get_current_user_id());
+
+        if (!$token || $token->get_user_id() !== $order->get_customer_id()) {
+            throw new Exception(__('The saved card cannot be used, choose another payment method.', 'woocommerce-gateway-translations'));
+        }
+
+        $order = $this->paymentProcessor()->chargeCard($order, $token);
+        $this->clearCartAfterPayment($order);
+
+        return ['result' => 'success', 'redirect' => $this->paidOrderUrl($order)];
+    }
+
+    private function paidOrderUrl(WC_Order $order): string
+    {
+        return add_query_arg([
+            'order_key' => $order->get_order_key(),
+            'payment_method' => CountryConfig::CLIENT_ID,
+        ], $this->getRedirectUrl($order));
     }
 
     /**
@@ -504,25 +671,12 @@ class GatewayMethod extends WC_Payment_Gateway
         }
 
         if ($order->has_status('failed')) {
-            // The checkout block does not show the notices of the session, a notice left there makes the
-            // next order of the buyer fail. The checkout block shows the message from the URL (block/checkout.js).
-            if (!self::usesCheckoutBlock()) {
-                wc_add_notice(self::rejectedPaymentMessage(), 'error');
-            }
-
-            wp_redirect(add_query_arg(self::paymentResultParam(), self::PAYMENT_RESULT_REJECTED, wc_get_checkout_url()));
-
-            exit;
+            $this->backToCheckout(self::PAYMENT_RESULT_REJECTED, self::rejectedPaymentMessage());
         }
 
         $this->clearCartAfterPayment($order);
 
-        $redirectUrl = add_query_arg([
-            'order_key' => $order->get_order_key(),
-            'payment_method' => CountryConfig::CLIENT_ID,
-        ], $this->getRedirectUrl($order));
-
-        wp_redirect($redirectUrl);
+        wp_redirect($this->paidOrderUrl($order));
 
         exit;
     }
@@ -1103,6 +1257,52 @@ class GatewayMethod extends WC_Payment_Gateway
         }
 
         return $this->recorder;
+    }
+
+    public function savedCards(): SavedCards
+    {
+        if ($this->savedCards === null) {
+            $this->savedCards = new SavedCards(
+                $this->id,
+                (string) $this->gatewaySettings->environment(),
+                [$this, 'client'],
+                $this->gatewayLogger
+            );
+        }
+
+        return $this->savedCards;
+    }
+
+    private function cardEnrollment(): CardEnrollment
+    {
+        return new CardEnrollment(
+            [$this, 'client'],
+            $this->requestFactory(),
+            $this->savedCards(),
+            $this->recorder(),
+            new TransactionRepository(),
+            $this->gatewayLogger,
+            $this->getClient()
+        );
+    }
+
+    private function paymentProcessor(): PaymentProcessor
+    {
+        return new PaymentProcessor(
+            [$this, 'client'],
+            $this->requestFactory(),
+            $this->resultHandler(),
+            $this->recorder(),
+            $this->gatewayLogger,
+            $this->gatewaySettings,
+            $this->orders,
+            new OrderLock()
+        );
+    }
+
+    private function requestFactory(): PaymentRequestFactory
+    {
+        return new PaymentRequestFactory($this->gatewaySettings, new TaxResolver($this->gatewaySettings));
     }
 
     private function pendingOrdersProcessor(): PendingOrdersProcessor

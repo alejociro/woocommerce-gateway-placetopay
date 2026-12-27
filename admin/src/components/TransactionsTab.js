@@ -34,6 +34,7 @@ function Detail( { transaction, i18n } ) {
 		[ i18n.requestId, transaction.requestId ],
 		[ i18n.internalReference, transaction.internalReference ],
 		[ i18n.reference, transaction.reference ],
+		[ i18n.customer, transaction.customer ],
 		[ i18n.message, transaction.message ],
 		[ i18n.updated, transaction.updated ],
 	].filter( ( [ , value ] ) => value !== null && value !== '' );
@@ -77,8 +78,11 @@ function Row( { transaction, i18n } ) {
 					) : (
 						'—'
 					) }
+					{ transaction.type !== 'payment' && (
+						<span className="p2p-admin__help">{ transaction.typeLabel }</span>
+					) }
 				</td>
-				<td className="p2p-admin__number">{ transaction.amount }</td>
+				<td className="p2p-admin__number">{ transaction.amount || '—' }</td>
 				<td>
 					<StatusBadge transaction={ transaction } />
 					{ transaction.statusGroup === 'error' && transaction.message && (
@@ -102,7 +106,7 @@ function Row( { transaction, i18n } ) {
 
 export default function TransactionsTab( { api, config } ) {
 	const { i18n } = config;
-	const [ filters, setFilters ] = useState( { status: '', environment: '', search: '' } );
+	const [ filters, setFilters ] = useState( { status: '', environment: '', type: '', search: '' } );
 	const [ search, setSearch ] = useState( '' );
 	const [ page, setPage ] = useState( 1 );
 	const [ result, setResult ] = useState( null );
@@ -156,6 +160,14 @@ export default function TransactionsTab( { api, config } ) {
 					value={ filters.environment }
 					options={ all( i18n.allEnvironments, config.transactions.environments ) }
 					onChange={ ( value ) => setFilter( 'environment', value ) }
+				/>
+				<SelectControl
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+					label={ i18n.type }
+					value={ filters.type }
+					options={ all( i18n.allTypes, config.transactions.types ) }
+					onChange={ ( value ) => setFilter( 'type', value ) }
 				/>
 				<div className="p2p-admin__toolbar-search">
 					<TextControl

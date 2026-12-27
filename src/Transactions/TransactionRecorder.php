@@ -4,6 +4,7 @@ namespace PlacetoPay\PaymentMethod\Transactions;
 
 use PlacetoPay\PaymentMethod\Logger\SensitiveData;
 use PlacetoPay\PaymentMethod\Payment\PaymentNoteFormatter;
+use PlacetoPay\PlacetoPaySdk\Entities\Token;
 use PlacetoPay\PlacetoPaySdk\Entities\Transaction;
 use PlacetoPay\PlacetoPaySdk\Enums\StatusType;
 use PlacetoPay\PlacetoPaySdk\Message\RedirectInformation;
@@ -18,12 +19,21 @@ if (!defined('ABSPATH')) {
 /**
  * Writes each payment attempt in the transactions table: when the payment session is created (or could not be
  * created) and each time its result is read (return of the buyer, notification, scheduled task or status query).
+ * Also the charges of saved cards and the enrollments of cards (from My account, or from the checkout before
+ * the order is charged with the new card).
  *
  * The table is a record for the merchant: a failure writing it is logged and never stops the payment.
  */
 class TransactionRecorder
 {
     const TYPE_PAYMENT = 'payment';
+
+    const TYPE_COLLECT = 'collect';
+
+    /**
+     * Enrollment of a card: from My account it has no order, from the checkout it has the order to charge.
+     */
+    const TYPE_SUBSCRIPTION = 'subscription';
 
     /**
      * Status of an attempt whose payment session could not be created, it has no request id.
@@ -54,7 +64,7 @@ class TransactionRecorder
 
     public function sessionCreated(WC_Order $order, RedirectResponse $response, array $request): void
     {
-        $this->safely($order, function () use ($order, $response, $request) {
+        $this->safely(['order_id' => $order->get_id()], function () use ($order, $response, $request) {
             $this->transactions->insert(array_merge($this->orderData($order, $request), [
                 'request_id' => $response->requestId(),
                 // The service answers OK to the creation, the payment of the session is still pending.
@@ -64,12 +74,60 @@ class TransactionRecorder
         });
     }
 
-    public function sessionNotCreated(WC_Order $order, array $request, string $message): void
+    public function sessionNotCreated(WC_Order $order, array $request, string $message, string $type = self::TYPE_PAYMENT): void
     {
-        $this->safely($order, function () use ($order, $request, $message) {
+        $this->safely(['order_id' => $order->get_id()], function () use ($order, $request, $message, $type) {
             $this->transactions->insert(array_merge($this->orderData($order, $request), [
+                'type' => $type,
                 'status' => self::STATUS_NOT_CREATED,
                 'message' => $message,
+            ]));
+        });
+    }
+
+    /**
+     * Charge of a saved card: the session is created and resolved in the same request.
+     */
+    public function collected(WC_Order $order, RedirectInformation $session, array $request, int $tokenId): void
+    {
+        $this->safely(['order_id' => $order->get_id()], function () use ($order, $session, $request, $tokenId) {
+            $this->transactions->insert(array_merge($this->orderData($order, $request), $this->sessionData($session), [
+                'type' => self::TYPE_COLLECT,
+                'request_id' => $session->requestId() ?: null,
+                'token_id' => $tokenId,
+            ]));
+        });
+    }
+
+    /**
+     * @param int|null $orderId The order to pay with the card, when the buyer saves it in the checkout.
+     */
+    public function enrollmentCreated(int $userId, string $reference, RedirectResponse $response, ?int $orderId = null): void
+    {
+        $this->safely(['user_id' => $userId], function () use ($userId, $reference, $response, $orderId) {
+            $this->transactions->insert(array_merge($this->enrollmentData($userId, $reference, $orderId), [
+                'request_id' => $response->requestId(),
+                'status' => StatusType::PENDING->value,
+                'message' => $response->status()->message(),
+            ]));
+        });
+    }
+
+    public function enrollmentNotCreated(int $userId, string $reference, string $message, ?int $orderId = null): void
+    {
+        $this->safely(['user_id' => $userId], function () use ($userId, $reference, $message, $orderId) {
+            $this->transactions->insert(array_merge($this->enrollmentData($userId, $reference, $orderId), [
+                'status' => self::STATUS_NOT_CREATED,
+                'message' => $message,
+            ]));
+        });
+    }
+
+    public function enrollmentResolved(int $id, RedirectInformation $session, ?int $tokenId): void
+    {
+        $this->safely(['transaction_id' => $id], function () use ($id, $session, $tokenId) {
+            $this->transactions->update($id, array_merge($this->sessionData($session), $this->cardData($session), [
+                'token_id' => $tokenId,
             ]));
         });
     }
@@ -85,7 +143,7 @@ class TransactionRecorder
             return;
         }
 
-        $this->safely($order, function () use ($order, $session, $requestId) {
+        $this->safely(['order_id' => $order->get_id()], function () use ($order, $session, $requestId) {
             $data = $this->sessionData($session);
             $existing = $this->transactions->findByRequestId($requestId);
 
@@ -120,6 +178,35 @@ class TransactionRecorder
             'amount' => $request['payment']['amount']['total'] ?? $order->get_total(),
             'currency' => $request['payment']['amount']['currency'] ?? $order->get_currency(),
             'environment' => $this->environment,
+        ];
+    }
+
+    private function enrollmentData(int $userId, string $reference, ?int $orderId): array
+    {
+        return [
+            'type' => self::TYPE_SUBSCRIPTION,
+            'order_id' => $orderId,
+            'user_id' => $userId,
+            'reference' => $reference,
+            'environment' => $this->environment,
+        ];
+    }
+
+    /**
+     * Franchise and last digits of the card of an enrollment, there is no transaction to take them from.
+     */
+    private function cardData(RedirectInformation $session): array
+    {
+        $card = $session->subscription()?->parseInstrument();
+
+        if (!$card instanceof Token) {
+            return [];
+        }
+
+        return [
+            'payment_method' => $card->franchiseName(),
+            'franchise' => $card->franchise(),
+            'last_digits' => substr(preg_replace('/\D/', '', $card->lastDigits()), -4),
         ];
     }
 
@@ -171,16 +258,16 @@ class TransactionRecorder
         return $message;
     }
 
-    private function safely(WC_Order $order, callable $write): void
+    private function safely(array $context, callable $write): void
     {
         try {
             $write();
         } catch (Throwable $exception) {
-            ($this->onError)('Transaction record failed', [
+            ($this->onError)('Transaction record failed', array_merge([
                 'event' => 'transaction.record_failed',
-                'order_id' => $order->get_id(),
+            ], $context, [
                 'message' => $exception->getMessage(),
-            ]);
+            ]));
         }
     }
 }

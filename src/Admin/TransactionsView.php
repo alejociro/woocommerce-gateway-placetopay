@@ -66,6 +66,15 @@ class TransactionsView
         ];
     }
 
+    public static function typeLabels(): array
+    {
+        return [
+            TransactionRecorder::TYPE_PAYMENT => __('Payment', 'woocommerce-gateway-translations'),
+            TransactionRecorder::TYPE_COLLECT => __('Saved card payment', 'woocommerce-gateway-translations'),
+            TransactionRecorder::TYPE_SUBSCRIPTION => __('Card enrollment', 'woocommerce-gateway-translations'),
+        ];
+    }
+
     public function search(array $filters, int $page): array
     {
         $result = $this->transactions->search($filters, $page);
@@ -82,12 +91,15 @@ class TransactionsView
     public function present(array $transaction): array
     {
         $labels = self::statusLabels();
+        $user = $transaction['user_id'] ? get_userdata($transaction['user_id']) : null;
         $created = strtotime($transaction['created_at'] . ' UTC');
         $updated = strtotime($transaction['updated_at'] . ' UTC');
 
         return [
             'id' => $transaction['id'],
             'type' => $transaction['type'],
+            'typeLabel' => self::typeLabels()[$transaction['type']] ?? $transaction['type'],
+            'customer' => $user ? $user->user_email : '',
             'date' => $created ? wp_date('Y-m-d H:i:s', $created) : $transaction['created_at'],
             'updated' => $updated ? wp_date('Y-m-d H:i:s', $updated) : $transaction['updated_at'],
             'orderId' => $transaction['order_id'],
@@ -95,7 +107,7 @@ class TransactionsView
             'reference' => $transaction['reference'],
             'requestId' => $transaction['request_id'],
             'internalReference' => $transaction['internal_reference'],
-            'amount' => $this->amount($transaction['amount'], $transaction['currency']),
+            'amount' => $transaction['type'] === TransactionRecorder::TYPE_SUBSCRIPTION ? '' : $this->amount($transaction['amount'], $transaction['currency']),
             'status' => $transaction['status'],
             'statusLabel' => $labels[$transaction['status']] ?? $transaction['status'],
             'statusGroup' => self::STATUS_GROUPS[$transaction['status']] ?? 'info',

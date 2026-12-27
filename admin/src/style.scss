@@ -370,6 +370,17 @@ $blue: #2271b1;
 		white-space: nowrap;
 	}
 
+	&__card {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	&__card-icon {
+		height: 20px;
+		width: auto;
+	}
+
 	&__status-badge {
 		display: inline-block;
 		padding: 2px 8px;
