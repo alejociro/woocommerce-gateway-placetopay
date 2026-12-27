@@ -140,18 +140,7 @@ class PaymentResultHandler
         string $status,
         $currentPaymentStatus
     ): void {
-        $totalAmount = $transactionInfo->request()?->payment()?->amount()?->total() ?? 0;
-
-        if ($status === StatusType::APPROVED_PARTIAL->value && in_array($order->get_status(), ['pending', 'on-hold'], true)) {
-            foreach ($transactionInfo->payment() as $transaction) {
-                if ($transaction->status()->status() === StatusType::APPROVED->value) {
-                    $totalAmount -= $transaction->amount()?->from()?->total() ?? 0;
-                }
-            }
-        }
-
-        // Balance still to pay when the order is paid in partial payments.
-        $order->update_meta_data(OrderMeta::TOTAL_PARTIAL, $totalAmount);
+        $order->update_meta_data(OrderMeta::TOTAL_PARTIAL, $this->balance($order, $transactionInfo));
 
         $paymentMethodNames = array_map(function (Transaction $transaction) {
             return $transaction->paymentMethodName();
@@ -174,7 +163,7 @@ class PaymentResultHandler
 
         if ($status === StatusType::APPROVED->value) {
             if ($currentPaymentStatus !== StatusType::APPROVED->value) {
-                $this->applyApproved($order, $transactionInfo, $status, $totalAmount);
+                $this->applyApproved($order, $transactionInfo, $status);
             }
 
             return;
@@ -204,11 +193,26 @@ class PaymentResultHandler
     }
 
     /**
-     * @param float|string $totalAmount
+     * Balance still to pay when the order is paid in partial payments. It is calculated from the total of the order:
+     * the amount of the session is the one the buyer chose for the last payment.
      */
-    private function applyApproved(WC_Order $order, RedirectInformation $transactionInfo, string $status, $totalAmount): void
+    private function balance(WC_Order $order, RedirectInformation $transactionInfo): float
+    {
+        $balance = (float) $order->get_total();
+
+        foreach ($transactionInfo->payment() ?? [] as $transaction) {
+            if ($transaction->status()->status() === StatusType::APPROVED->value) {
+                $balance -= (float) ($transaction->amount()?->from()?->total() ?? 0);
+            }
+        }
+
+        return max(0.0, round($balance, wc_get_price_decimals()));
+    }
+
+    private function applyApproved(WC_Order $order, RedirectInformation $transactionInfo, string $status): void
     {
         $payment = $transactionInfo->lastApprovedTransaction();
+        $amount = $transactionInfo->request()?->payment()?->amount();
 
         if ($payment->refunded()) {
             $this->markAsRefunded($order);
@@ -221,8 +225,8 @@ class PaymentResultHandler
             $order->get_id(),
             $payment,
             $status,
-            $totalAmount,
-            (string) $transactionInfo->request()?->payment()?->amount()?->currency()
+            $amount?->total() ?? 0,
+            (string) $amount?->currency()
         ));
         $order->update_meta_data('placetopay_response', json_encode($payment->toArray()));
         $order->payment_complete($payment->internalReference());
