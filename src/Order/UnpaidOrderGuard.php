@@ -83,7 +83,9 @@ class UnpaidOrderGuard
         $this->results->handle($order, $transactionInfo, true);
 
         $sessionStatus = $transactionInfo->status()->status();
-        $cancel = $order->has_status('pending') && !in_array($sessionStatus, self::OPEN_SESSION_STATUSES, true);
+        $cancel = $order->has_status('pending')
+            && !OrderMeta::hasPartialPayment($order)
+            && !in_array($sessionStatus, self::OPEN_SESSION_STATUSES, true);
 
         $this->logger->log('Unpaid order checked before cancelling', 'cron', 'info', [
             'event' => 'order.unpaid_checked',

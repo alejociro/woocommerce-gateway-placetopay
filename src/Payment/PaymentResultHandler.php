@@ -9,6 +9,7 @@ use Dnetix\Redirection\Message\RedirectInformation;
 use PlacetoPay\PaymentMethod\GatewaySettings;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
 use PlacetoPay\PaymentMethod\Order\OrderMeta;
+use PlacetoPay\PaymentMethod\Order\UnpaidOrderGuard;
 use WC_Order;
 
 if (!defined('ABSPATH')) {
@@ -22,6 +23,8 @@ class PaymentResultHandler
     const ALREADY_APPROVED = 'already_approved';
 
     const ORDER_ALREADY_COMPLETED = 'order_already_completed';
+
+    const PARTIAL_PAYMENT_KEPT = 'partial_payment_kept';
 
     /**
      * @var GatewaySettings
@@ -46,7 +49,7 @@ class PaymentResultHandler
     }
 
     /**
-     * @return string One of the APPLIED, ALREADY_APPROVED or ORDER_ALREADY_COMPLETED constants.
+     * @return string One of the constants of this class.
      */
     public function handle(WC_Order $order, RedirectInformation $transactionInfo, bool $isNotification): string
     {
@@ -61,6 +64,20 @@ class PaymentResultHandler
             ]);
 
             return self::ALREADY_APPROVED;
+        }
+
+        // Part of the order is already paid: an expired session or a rejected balance must not fail it.
+        if (OrderMeta::hasPartialPayment($order)
+            && !in_array($status, [Status::ST_APPROVED, Status::ST_APPROVED_PARTIAL], true)
+        ) {
+            $this->logger->log('Order with a partial payment kept', 'response', 'warning', [
+                'event' => 'order.partial_payment_kept',
+                'order_id' => $order->get_id(),
+                'status' => $status,
+            ]);
+            $this->noteUnpaidBalance($order, $status);
+
+            return self::PARTIAL_PAYMENT_KEPT;
         }
 
         $order->update_meta_data(OrderMeta::STATUS, $status);
@@ -222,6 +239,27 @@ class PaymentResultHandler
             'order_id' => $order->get_id(),
             'status' => $status,
         ]);
+    }
+
+    /**
+     * Tells the merchant, once per session, that the buyer can no longer pay the balance.
+     */
+    private function noteUnpaidBalance(WC_Order $order, string $status): void
+    {
+        $requestId = (string) OrderMeta::get($order, OrderMeta::REQUEST_ID);
+
+        if (in_array($status, UnpaidOrderGuard::OPEN_SESSION_STATUSES, true)
+            || $requestId === (string) OrderMeta::get($order, OrderMeta::UNPAID_BALANCE_SESSION)
+        ) {
+            return;
+        }
+
+        $order->update_meta_data(OrderMeta::UNPAID_BALANCE_SESSION, $requestId);
+        $order->save();
+        $order->add_order_note(sprintf(
+            __('The payment session ended with a balance of %s. The buyer can no longer pay it with this session.', 'woocommerce-gateway-translations'),
+            wc_price((float) OrderMeta::get($order, OrderMeta::TOTAL_PARTIAL), ['currency' => $order->get_currency()])
+        ));
     }
 
     private function markAsAwaitingConfirmation(WC_Order $order): void

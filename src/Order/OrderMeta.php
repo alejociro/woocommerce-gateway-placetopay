@@ -22,6 +22,8 @@ class OrderMeta
 
     const TOTAL_PARTIAL = '_order_total_partial';
 
+    const UNPAID_BALANCE_SESSION = '_p2p_unpaid_balance_session';
+
     const PROMOTION_DISCOUNT = '_p2p_promotion_discount';
 
     const PROMOTION_PAID_AMOUNT = '_p2p_promotion_paid_amount';
