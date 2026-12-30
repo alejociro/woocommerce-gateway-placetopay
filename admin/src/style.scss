@@ -520,6 +520,6 @@ $blue: #2271b1;
 	}
 
 	.p2p-admin__settings {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 	}
 }

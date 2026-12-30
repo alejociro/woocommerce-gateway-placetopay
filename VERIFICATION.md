@@ -54,8 +54,9 @@ the authorization. The run prints what the page shows as `INFO`.
 | `approved_by_notification_only` | Pays and closes the browser, only the notification arrives | Order `pending` until the notification, then approved |
 | `approved_by_cron_only` | Pays and closes the browser, no notification | The cron approves the order |
 | `rejected_then_retry` | Pays with the rejected card, then places the order again and pays with the approved card | Sent back to the checkout with the rejection message, order `failed` with the reason in the notes, stock not reduced, cart kept; the rejected attempt is recorded with its reason; the retry is approved |
-| `pending_payment` | Pays with the pending card | Order received page with the pending status, order `on-hold`, stock reserved; the notification and the cron keep it on hold or resolve it with consistent stock |
+| `pending_payment` | Pays with the pending card | Order received page with the pending status, order `on-hold`, stock reserved; the notification and the cron keep it on hold or resolve it with consistent stock; the cron includes the payments in validation |
 | `partial_payment_then_balance` | Pays half, goes back, then pays the balance with the same session | Order `pending` with `APPROVED_PARTIAL`, the page shows the amount paid and the balance, stock reduced with the first payment; `processing` after the balance, stock reduced once |
+| `partial_balance_by_cron_only` | Pays half and goes back, the cron runs, then pays the balance and closes the browser | The cron keeps the order `pending` without repeating notes nor changing the stock, and approves it after the balance |
 | `buyer_cancels_payment` | Clicks "No deseo continuar" | Sent back to the checkout with the rejection message, order `failed`, stock not reduced, cart kept |
 | `unpaid_order_with_open_session` | Does not pay, the hold stock time is over | The order is not cancelled while the session can be paid |
 | `notification_invalid_signature` | A notification with a wrong signature arrives | Rejected, the order does not change |
@@ -75,7 +76,8 @@ the authorization. The run prints what the page shows as `INFO`.
   the notification signed with the store credentials. The service still answers the session query.
 - **Pending payments resolved by the service**: the result depends on when the test environment resolves
   them, the scenario accepts `on-hold`, `processing` or `failed` with consistent stock.
-- **Expired sessions**: they depend on the expiration time of the session.
+- **Expired sessions**: they depend on the expiration time of the session. The cron keeps an order with a partial
+  payment when its session expires.
 - **Classic (shortcode) checkout, lightbox, emails, "My account" orders and the admin order page.**
 - **The admin page of the plugin** (settings, transactions, test connection, logs and diagnostics): open it
   and save the settings without changes, they must stay the same; the transactions tab lists the attempts
