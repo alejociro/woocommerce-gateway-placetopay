@@ -9,6 +9,8 @@
 - Count only the orders of this gateway in the "allow pending orders" setting.
 - Keep the payment method of the order while the buyer pays, even with a saved card of another gateway.
 - Send the buyer straight to the payment service when the lightbox is not used.
+- Check the payments in validation and the orders with a partial payment in the scheduled task.
+- Show the right amount paid and balance of the orders with a partial payment.
 - Use the `placetopay/placetopay-sdk` library instead of `dnetix/redirection`.
 - Add the admin page of the plugin (WooCommerce > client name): settings by section, test of the credentials, logs and diagnostics. The settings are kept.
 

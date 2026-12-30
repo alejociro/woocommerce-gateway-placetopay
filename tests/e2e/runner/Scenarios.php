@@ -56,6 +56,7 @@ class Scenarios
             'rejected_then_retry' => [$this, 'rejectedThenRetry'],
             'pending_payment' => [$this, 'pendingPayment'],
             'partial_payment_then_balance' => [$this, 'partialPaymentThenBalance'],
+            'partial_balance_by_cron_only' => [$this, 'partialBalanceByCronOnly'],
             'buyer_cancels_payment' => [$this, 'buyerCancelsPayment'],
             'unpaid_order_with_open_session' => [$this, 'unpaidOrderWithOpenSession'],
             'notification_invalid_signature' => [$this, 'notificationInvalidSignature'],
@@ -171,6 +172,10 @@ class Scenarios
         $response = $this->notify($orderId);
         $this->check('notification of the pending payment accepted', $this->notificationSuccess($response) === true, $response);
 
+        // The test environment does not answer this status, it is set to check that the cron reads the session again.
+        $this->store->setPaymentStatus($orderId, 'PENDING_VALIDATION');
+        $this->check('cron includes the payment in validation', $this->store->isCheckedByCron($orderId));
+
         $this->store->runCron($orderId);
         $order = $this->store->order($orderId);
         $this->check('cron keeps the order on hold or resolves it', in_array($order->status, ['on-hold', 'processing', 'failed'], true), $order->status);
@@ -197,6 +202,29 @@ class Scenarios
 
         $this->checkApprovedPage($orderId, $page);
         $this->checkApproved($orderId);
+    }
+
+    public function partialBalanceByCronOnly(): void
+    {
+        $orderId = $this->startPayment();
+        $paid = (int) (Store::PRODUCT_PRICE / 2);
+
+        $this->browser->pay($this->store->processUrl($orderId), 'approved', $this->current, ['amount' => $paid]);
+        $notes = count($this->store->order($orderId)->notes);
+        $this->check('cron includes the order with a balance', $this->store->isCheckedByCron($orderId));
+
+        $this->store->runCron($orderId);
+        $order = $this->store->order($orderId);
+        $this->check('cron keeps the order pending while there is a balance', $order->status === 'pending', $order->status);
+        $this->check('payment status still APPROVED_PARTIAL', $order->paymentStatus === 'APPROVED_PARTIAL', $order->paymentStatus);
+        $this->check('stock still reduced once', $this->stock() === self::STOCK - 1, (string) $this->stock());
+        $this->check('cron does not repeat notes', count($order->notes) === $notes, implode(' | ', $order->notes));
+
+        $this->browser->pay($this->store->processUrl($orderId), 'approved', "{$this->current}-balance", ['noReturn' => true]);
+        $this->store->runCron($orderId);
+
+        $this->checkApproved($orderId);
+        $this->check('cron leaves out the paid order', !$this->store->isCheckedByCron($orderId));
     }
 
     public function buyerCancelsPayment(): void
