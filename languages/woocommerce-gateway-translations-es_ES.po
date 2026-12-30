@@ -1266,3 +1266,6 @@ msgstr "Su tarjeta no se guardó y el pedido no se cobró, puede intentarlo de n
 
 msgid "Another payment of this order was being processed and was not completed. Check the order before trying again."
 msgstr "Otro pago de este pedido estaba en proceso y no se completó. Revise el pedido antes de intentarlo de nuevo."
+
+msgid "The payment session ended with a balance of %s. The buyer can no longer pay it with this session."
+msgstr "La sesión de pago terminó con un saldo de %s. El comprador ya no puede pagarlo con esta sesión."
