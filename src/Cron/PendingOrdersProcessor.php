@@ -2,6 +2,7 @@
 
 namespace PlacetoPay\PaymentMethod\Cron;
 
+use Dnetix\Redirection\Entities\Status;
 use Dnetix\Redirection\PlacetoPay;
 use Exception;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
@@ -58,7 +59,7 @@ class PendingOrdersProcessor
     public function processAll(): void
     {
         foreach ($this->orders->findPendingWithPaymentSession($this->paymentMethod) as $order) {
-            if (!OrderMeta::hasPendingPayment($order)) {
+            if (!OrderMeta::isAwaitingResult($order)) {
                 continue;
             }
 
@@ -70,6 +71,22 @@ class PendingOrdersProcessor
     {
         try {
             $transactionInfo = ($this->client)()->query($requestId);
+            $sessionStatus = $transactionInfo->status()->status();
+
+            // An expired session of a partial payment must not fail the order: part of it is already paid.
+            if (OrderMeta::hasPartialPayment($order)
+                && !in_array($sessionStatus, [Status::ST_APPROVED, Status::ST_APPROVED_PARTIAL], true)
+            ) {
+                $this->logger->log('Order with a partial payment kept', 'cron', 'warning', [
+                    'event' => 'cron.partial_payment_kept',
+                    'order_id' => $order->get_id(),
+                    'request_id' => $requestId,
+                    'session_status' => $sessionStatus,
+                ]);
+
+                return;
+            }
+
             $this->results->handle($order, $transactionInfo, true);
         } catch (Exception $exception) {
             $this->logger->log('Pending order could not be processed', 'cron', 'error', [
