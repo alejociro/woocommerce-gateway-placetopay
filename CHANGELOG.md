@@ -11,6 +11,7 @@
 - Send the buyer straight to the payment service when the lightbox is not used.
 - Check the payments in validation and the orders with a partial payment in the scheduled task.
 - Show the right amount paid and balance of the orders with a partial payment.
+- Keep the orders with a partial payment when their session expires or the payment of the balance is rejected, with a note for the merchant.
 
 ## [3.2.9] - 2026-12-09
 - Resolve currency in detail value

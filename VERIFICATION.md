@@ -71,8 +71,8 @@ the authorization. The run prints what the page shows as `INFO`.
   the notification signed with the store credentials. The service still answers the session query.
 - **Pending payments resolved by the service**: the result depends on when the test environment resolves
   them, the scenario accepts `on-hold`, `processing` or `failed` with consistent stock.
-- **Expired sessions**: they depend on the expiration time of the session. The cron keeps an order with a partial
-  payment when its session expires.
+- **Expired sessions**: they depend on the expiration time of the session. An order with a partial
+  payment is kept when its session expires.
 - **Classic (shortcode) checkout, lightbox, emails, "My account" orders and the admin order page.**
 - **HPOS**: the run reports whether it is enabled; switch it in WooCommerce > Settings > Advanced >
   Features and run again when the change touches order storage.
