@@ -298,6 +298,26 @@ class Store
      * Same check WooCommerce runs in wc_cancel_unpaid_orders() when the hold stock time is over,
      * limited to one order so other unpaid orders of the store are not cancelled.
      */
+    /**
+     * Whether the scheduled task includes the order. The task is not run for the whole store, only for the orders
+     * of the run (runCron).
+     */
+    public function isCheckedByCron(int $orderId): bool
+    {
+        $this->flush();
+        $gatewayClass = get_class($this->gateway());
+        $orderMeta = substr($gatewayClass, 0, (int) strrpos($gatewayClass, '\\')) . '\\Order\\OrderMeta';
+
+        return $orderMeta::isAwaitingResult(wc_get_order($orderId));
+    }
+
+    public function setPaymentStatus(int $orderId, string $status): void
+    {
+        $order = wc_get_order($orderId);
+        $order->update_meta_data('_p2p_status', $status);
+        $order->save();
+    }
+
     public function runUnpaidOrderCancellation(int $orderId): void
     {
         $this->flush();
