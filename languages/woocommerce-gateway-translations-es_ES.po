@@ -1045,3 +1045,6 @@ msgstr "Descuento por promoción:"
 #: woocommerce/order/order-details.php
 msgid "Total paid:"
 msgstr "Total pagado:"
+
+msgid "The payment session ended with a balance of %s. The buyer can no longer pay it with this session."
+msgstr "La sesión de pago terminó con un saldo de %s. El comprador ya no puede pagarlo con esta sesión."

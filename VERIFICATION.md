@@ -71,8 +71,8 @@ the authorization. The run prints what the page shows as `INFO`.
   the notification signed with the store credentials. The service still answers the session query.
 - **Pending payments resolved by the service**: the result depends on when the test environment resolves
   them, the scenario accepts `on-hold`, `processing` or `failed` with consistent stock.
-- **Expired sessions**: they depend on the expiration time of the session. The cron keeps an order with a partial
-  payment when its session expires.
+- **Expired sessions**: they depend on the expiration time of the session. An order with a partial
+  payment is kept when its session expires.
 - **Classic (shortcode) checkout, lightbox, emails, "My account" orders and the admin order page.**
 - **The admin page of the plugin** (settings, test connection, logs and diagnostics): open it and save the
   settings without changes, they must stay the same.

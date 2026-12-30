@@ -11,6 +11,7 @@
 - Send the buyer straight to the payment service when the lightbox is not used.
 - Check the payments in validation and the orders with a partial payment in the scheduled task.
 - Show the right amount paid and balance of the orders with a partial payment.
+- Keep the orders with a partial payment when their session expires or the payment of the balance is rejected, with a note for the merchant.
 - Use the `placetopay/placetopay-sdk` library instead of `dnetix/redirection`.
 - Add the admin page of the plugin (WooCommerce > client name): settings by section, test of the credentials, logs and diagnostics. The settings are kept.
 
