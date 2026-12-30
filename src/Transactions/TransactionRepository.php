@@ -65,18 +65,6 @@ class TransactionRepository
         }
     }
 
-    public function find(int $id): ?array
-    {
-        global $wpdb;
-
-        $row = $wpdb->get_row(
-            $wpdb->prepare('SELECT * FROM ' . TransactionsTable::name() . ' WHERE id = %d', $id),
-            ARRAY_A
-        );
-
-        return $row ? $this->cast($row) : null;
-    }
-
     public function findByRequestId(int $requestId): ?array
     {
         global $wpdb;
