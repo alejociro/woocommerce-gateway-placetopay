@@ -91,13 +91,6 @@ class LogReader
         ];
     }
 
-    public function path(string $name): ?string
-    {
-        $file = $this->find($name);
-
-        return $file ? trailingslashit(WC_LOG_DIR) . $file['name'] : null;
-    }
-
     private function find(string $name): ?array
     {
         foreach ($this->files() as $file) {
