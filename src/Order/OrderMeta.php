@@ -65,9 +65,6 @@ class OrderMeta
         return self::get($order, self::STATUS) === Status::ST_APPROVED_PARTIAL;
     }
 
-    /**
-     * The payment session can still change the order: the payment has no result or there is a balance to pay.
-     */
     public static function isAwaitingResult(WC_Order $order): bool
     {
         return self::hasPendingPayment($order) || self::hasPartialPayment($order);
