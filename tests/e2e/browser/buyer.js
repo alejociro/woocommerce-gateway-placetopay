@@ -40,7 +40,6 @@ const storeUrl = String(args.store).replace(/\/$/, '');
 const storeHost = new URL(storeUrl).host;
 
 (async () => {
-    // --headed shows the browser, slowed down so a person can follow each step.
     const browser = await chromium.launch({ headless: !args.headed, slowMo: args.headed ? 250 : 0 });
     const context = await browser.newContext({ locale: 'es-CO', viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
@@ -80,17 +79,14 @@ const storeHost = new URL(storeUrl).host;
             } else if (options.command === 'pay') {
                 Object.assign(result, await pay(page, options));
             } else if (options.command === 'cartUpdate') {
-                // A Store API cart update of the buyer (another checkout tab, a late request of the checkout block).
                 result.status = await cartUpdate(context);
             } else if (options.command === 'checkoutRefresh') {
-                // The checkout block reads the checkout (GET) when the checkout page is opened or reloaded.
                 const cart = await context.request.get(`${storeUrl}/wp-json/wc/store/v1/cart`);
                 const response = await context.request.get(`${storeUrl}/wp-json/wc/store/v1/checkout`, {
                     headers: { Nonce: cart.headers()['nonce'] || '' },
                 });
                 result.status = response.status();
             } else if (options.command === 'reset') {
-                // A new WooCommerce session (cart and notices) for the next scenario, the buyer stays logged in.
                 await context.clearCookies({ name: /^(wp_woocommerce_session_|woocommerce_)/ });
             } else if (options.command === 'cart') {
                 Object.assign(result, await cart(context));
@@ -159,7 +155,6 @@ async function checkout(page, options) {
         await page.screenshot({ path: `${options.screenshot}-form.png`, fullPage: true });
     }
 
-    // The order placed by the checkout (Store API response) and whether the buyer went through the receipt page.
     let orderId = 0;
     let receiptPage = false;
     const watchCheckout = async (response) => {
@@ -180,7 +175,6 @@ async function checkout(page, options) {
     page.on('framenavigated', watchOrderPay);
 
     try {
-        // A notice of a previous payment (a rejection) can still be on the checkout.
         await markNoticesSeen(page);
         await page.getByRole('button', { name: /Realizar el pedido|Place order/i }).click();
 
@@ -258,7 +252,6 @@ async function savedMethods(page) {
 }
 
 async function fillBilling(page, billing) {
-    // A saved address is shown as a summary, the form opens with "Editar".
     if (!await page.locator('#billing-first_name').isVisible()) {
         await page.locator('.wc-block-components-address-card__edit').first().click().catch(() => {});
     }
@@ -287,7 +280,6 @@ async function selectIfVisible(page, selector, value) {
 async function pay(page, options) {
     let storeRedirect = '';
 
-    // Where the plugin sends the buyer when the payment service returns them to the store.
     const watchReturn = (response) => {
         const url = new URL(response.url());
 
@@ -298,7 +290,6 @@ async function pay(page, options) {
     page.on('response', watchReturn);
 
     try {
-        // The buyer is already on the checkout page of the session after placing the order.
         if (!page.url().startsWith(options.url)) {
             await page.goto(options.url, { waitUntil: 'networkidle' });
         }
@@ -329,7 +320,6 @@ async function pay(page, options) {
         }
 
         if (options.noReturn) {
-            // The buyer leaves the result on screen and never goes back to the store.
             await page.getByText(/Transacción/i).first().waitFor({ timeout: 60000 }).catch(() => {});
 
             return { storeRedirect };
@@ -337,7 +327,6 @@ async function pay(page, options) {
 
         await returnToStore(page);
 
-        // The checkout block shows the notices a moment after the page loads.
         if (!await page.locator('.woocommerce-order').count()) {
             await page.waitForSelector(NOTICES, { timeout: 10000 }).catch(() => {});
         }
@@ -348,9 +337,6 @@ async function pay(page, options) {
     }
 }
 
-/**
- * After the payment the service shows the result and offers to go back to the store.
- */
 async function returnToStore(page) {
     const deadline = Date.now() + 90000;
 
@@ -368,7 +354,6 @@ async function returnToStore(page) {
             await back.first().click();
         }
 
-        // When the session can still be paid the service asks to confirm leaving it.
         const leave = page.getByRole('button', { name: /salir del proceso/i });
 
         if (await leave.first().isVisible().catch(() => false)) {
@@ -381,9 +366,6 @@ async function returnToStore(page) {
     throw new Error(`The buyer was not sent back to the store, last page: ${page.url()}`);
 }
 
-/**
- * Payment details the plugin shows on the order received page (woocommerce/checkout/thankyou.php).
- */
 async function orderPage(page) {
     if (!await page.locator('.woocommerce-order').count()) {
         return null;
@@ -410,7 +392,6 @@ async function orderPage(page) {
 const NOTICES = '.woocommerce-error, .woocommerce-message, .woocommerce-info, .wc-block-components-notice-banner';
 
 async function notices(page, selector = NOTICES) {
-    // The page can be navigating (placing the order, going back to the store): no notices yet.
     return page.$$eval(
         selector,
         (items) => items
@@ -420,9 +401,6 @@ async function notices(page, selector = NOTICES) {
     ).catch(() => []);
 }
 
-/**
- * Marks the notices already on the page, so only the ones that appear after an action are read.
- */
 async function cartUpdate(context) {
     const cart = await context.request.get(`${storeUrl}/wp-json/wc/store/v1/cart`);
     const response = await context.request.post(`${storeUrl}/wp-json/wc/store/v1/cart/update-customer`, {
@@ -437,9 +415,6 @@ async function markNoticesSeen(page) {
     await page.$$eval(NOTICES, (items) => items.forEach((item) => item.setAttribute('data-e2e-seen', '1'))).catch(() => {});
 }
 
-/**
- * The cart is read with the cookies of the browser, without leaving the page the buyer is on.
- */
 async function cart(context) {
     const response = await context.request.get(`${storeUrl}/wp-json/wc/store/v1/cart`);
     const data = await response.json();

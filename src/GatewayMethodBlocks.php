@@ -72,7 +72,6 @@ class GatewayMethodBlocks extends AbstractPaymentMethodType
         $js_file = '../block/checkout_' . $client_id . '.js';
         $js_url = plugin_dir_url(__FILE__) . $js_file;
 
-        // A new version of the file must reach browsers that cached the previous one.
         $script_version = (string) filemtime(plugin_dir_path(__FILE__) . $js_file);
 
         if (defined('WP_DEBUG') && WP_DEBUG) {

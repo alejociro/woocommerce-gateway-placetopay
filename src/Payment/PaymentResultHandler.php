@@ -80,7 +80,6 @@ class PaymentResultHandler
             return self::ALREADY_APPROVED;
         }
 
-        // Part of the order is already paid: an expired session or a rejected balance must not fail it.
         if (OrderMeta::hasPartialPayment($order)
             && !in_array($status, [StatusType::APPROVED->value, StatusType::APPROVED_PARTIAL->value], true)
         ) {
@@ -209,10 +208,6 @@ class PaymentResultHandler
         }
     }
 
-    /**
-     * Balance still to pay when the order is paid in partial payments. It is calculated from the total of the order:
-     * the amount of the session is the one the buyer chose for the last payment.
-     */
     private function balance(WC_Order $order, RedirectInformation $transactionInfo): float
     {
         $balance = (float) $order->get_total();
@@ -255,9 +250,6 @@ class PaymentResultHandler
         ]);
     }
 
-    /**
-     * Tells the merchant, once per session, that the buyer can no longer pay the balance.
-     */
     private function noteUnpaidBalance(WC_Order $order, string $status): void
     {
         $requestId = (string) OrderMeta::get($order, OrderMeta::REQUEST_ID);
