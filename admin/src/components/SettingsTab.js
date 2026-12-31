@@ -86,6 +86,7 @@ export default function SettingsTab( {
 	const sections = [
 		[ 'checkout', i18n.sectionCheckout, i18n.sectionCheckoutHelp ],
 		[ 'amounts', i18n.sectionAmounts, i18n.sectionAmountsHelp ],
+		[ 'saved_cards', i18n.sectionSavedCards, i18n.sectionSavedCardsHelp ],
 		[ 'other', i18n.sectionOther, i18n.sectionOtherHelp ],
 	].filter( ( [ id ] ) => settings.sections[ id ]?.length );
 

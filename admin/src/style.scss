@@ -323,6 +323,145 @@ $blue: #2271b1;
 		}
 	}
 
+	&__table-wrap {
+		overflow-x: auto;
+		background: #fff;
+		border: 1px solid #e0e0e0;
+		border-radius: $radius;
+
+		&.is-loading {
+			opacity: 0.6;
+		}
+	}
+
+	&__table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 13px;
+
+		th,
+		td {
+			padding: 10px 12px;
+			text-align: left;
+			vertical-align: top;
+			border-top: 1px solid #f0f0f1;
+		}
+
+		th {
+			border-top: 0;
+			color: $muted;
+			font-size: 11px;
+			font-weight: 500;
+			text-transform: uppercase;
+			white-space: nowrap;
+		}
+
+		tr.is-open td {
+			background: #f6f7f7;
+		}
+
+		.p2p-admin__help {
+			margin-top: 4px;
+		}
+	}
+
+	&__number {
+		text-align: right !important;
+		white-space: nowrap;
+	}
+
+	&__card {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	&__card-icon {
+		height: 20px;
+		width: auto;
+	}
+
+	&__status-badge {
+		display: inline-block;
+		padding: 2px 8px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 500;
+		white-space: nowrap;
+
+		&--ok {
+			background: #edfaef;
+			color: #005c12;
+		}
+
+		&--warning {
+			background: #fcf9e8;
+			color: #8a6d00;
+		}
+
+		&--error {
+			background: #fcf0f1;
+			color: $red;
+		}
+
+		&--info {
+			background: #f0f6fc;
+			color: $blue;
+		}
+	}
+
+	&__transaction-detail-row td {
+		border-top: 0;
+		background: #f6f7f7;
+	}
+
+	&__transaction-detail {
+		dl {
+			display: grid;
+			grid-template-columns: max-content 1fr;
+			gap: 6px 16px;
+			margin: 0 0 12px;
+		}
+
+		dt {
+			color: $muted;
+		}
+
+		dd {
+			margin: 0;
+			word-break: break-word;
+		}
+
+		summary {
+			cursor: pointer;
+			color: $blue;
+		}
+	}
+
+	&__code--block {
+		display: block;
+		max-height: 320px;
+		margin: 8px 0 0;
+		overflow: auto;
+		background: #fff;
+		white-space: pre;
+		font-size: 12px;
+	}
+
+	&__pagination {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		padding: 10px 12px;
+		border-top: 1px solid #f0f0f1;
+
+		span {
+			margin-right: auto;
+			color: $muted;
+		}
+	}
+
 	&__diagnostics {
 		display: grid;
 		gap: $gap;

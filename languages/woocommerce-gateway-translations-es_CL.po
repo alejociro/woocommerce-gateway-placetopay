@@ -1044,5 +1044,226 @@ msgstr "Descuento por promoción:"
 msgid "Total paid:"
 msgstr "Total pagado:"
 
+msgid "Transactions"
+msgstr "Transacciones"
+
+msgid "All statuses"
+msgstr "Todos los estados"
+
+msgid "All environments"
+msgstr "Todos los ambientes"
+
+msgid "Order, reference, request id, authorization…"
+msgstr "Pedido, referencia, request id, autorización…"
+
+msgid "There are no transactions."
+msgstr "No hay transacciones."
+
+msgid "Each payment attempt is listed here from this version on, with its status, amount and the reason when it fails."
+msgstr "Desde esta versión cada intento de pago aparece aquí, con su estado, el monto y el motivo cuando falla."
+
+msgid "Amount"
+msgstr "Monto"
+
+msgid "Payment"
+msgstr "Pago"
+
+msgid "Authorization"
+msgstr "Autorización"
+
+msgid "%d installments"
+msgstr "%d cuotas"
+
+msgid "Installments"
+msgstr "Cuotas"
+
+msgid "Request id"
+msgstr "Request id"
+
+msgid "Internal reference"
+msgstr "Referencia interna"
+
+msgid "Reference"
+msgstr "Referencia"
+
+msgid "Message"
+msgstr "Mensaje"
+
+msgid "Last update"
+msgstr "Última actualización"
+
+msgid "Response of the service"
+msgstr "Respuesta del servicio"
+
+msgid "%d transactions"
+msgstr "%d transacciones"
+
+msgid "Page %1$d of %2$d"
+msgstr "Página %1$d de %2$d"
+
+msgid "Partially approved"
+msgstr "Aprobada parcialmente"
+
+msgid "In validation"
+msgstr "En validación"
+
+msgid "Rejected"
+msgstr "Rechazada"
+
+msgid "Not created"
+msgstr "No creada"
+
+msgid "Payment with %s"
+msgstr "Pago con %s"
+
+msgid "The payment attempts of this order were made before this version, they are not listed here."
+msgstr "Los intentos de pago de este pedido se hicieron antes de esta versión, no aparecen aquí."
+
+msgid "Query the status in %s"
+msgstr "Consultar el estado en %s"
+
+msgid "You are not allowed to do this."
+msgstr "No tiene permiso para hacer esto."
+
+msgid "The order does not exist."
+msgstr "El pedido no existe."
+
+msgid "The status could not be queried in %s, try again."
+msgstr "No se pudo consultar el estado en %s, intente de nuevo."
+
+msgid "Status queried in %1$s: %2$s."
+msgstr "Estado consultado en %1$s: %2$s."
+
+msgid "%d attempt"
+msgid_plural "%d attempts"
+msgstr[0] "%d intento"
+msgstr[1] "%d intentos"
+
+msgid "The order has no approved payment of %s to refund."
+msgstr "El pedido no tiene un pago aprobado de %s para reembolsar."
+
+msgid "The amount to refund must be greater than zero."
+msgstr "El monto a reembolsar debe ser mayor que cero."
+
+msgid "The amount is greater than the payment %1$s of %2$s, refund the rest from the console of %3$s."
+msgstr "El monto es mayor que el pago %1$s de %2$s, reembolse el resto desde la consola de %3$s."
+
+msgid "The refund could not be requested to %1$s: %2$s"
+msgstr "No se pudo solicitar el reembolso a %1$s: %2$s"
+
+msgid "%1$s rejected the refund: %2$s"
+msgstr "%1$s rechazó el reembolso: %2$s"
+
+msgid "Refund of %1$s approved by %2$s. Authorization: %3$s. Reference: %4$s.%5$s"
+msgstr "Reembolso de %1$s aprobado por %2$s. Autorización: %3$s. Referencia: %4$s.%5$s"
+
+msgid "Reason: %s"
+msgstr "Motivo: %s"
+
+msgid "%d cards"
+msgstr "%d tarjetas"
+
+msgid "All types"
+msgstr "Todos los tipos"
+
+msgid "Allow the buyers to save their cards and pay with them without leaving the store."
+msgstr "Permitir que los compradores guarden sus tarjetas y paguen con ellas sin salir de la tienda."
+
+msgid "Card %s saved for the buyer."
+msgstr "Tarjeta %s guardada para el comprador."
+
+msgid "Card deleted from the store, %s could not invalidate it. Check the logs."
+msgstr "Tarjeta eliminada de la tienda, %s no pudo invalidarla. Revise los registros."
+
+msgid "Card deleted."
+msgstr "Tarjeta eliminada."
+
+msgid "Card enrollment"
+msgstr "Inscripción de tarjeta"
+
+msgid "Card saved on %s"
+msgstr "Tarjeta guardada en %s"
+
+msgid "Card"
+msgstr "Tarjeta"
+
+msgid "Charge of the saved card %1$s with %2$s."
+msgstr "Cobro de la tarjeta guardada %1$s con %2$s."
+
+msgid "Customer email or name, last digits…"
+msgstr "Correo o nombre del cliente, últimos dígitos…"
+
+msgid "Customer"
+msgstr "Cliente"
+
+msgid "Default"
+msgstr "Predeterminada"
+
+msgid "Delete the card %1$s ending in %2$s of %3$s? It is also deleted in %4$s and the buyer can no longer pay with it."
+msgstr "¿Eliminar la tarjeta %1$s terminada en %2$s de %3$s? También se elimina en %4$s y el comprador ya no podrá pagar con ella."
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Expiration"
+msgstr "Vencimiento"
+
+msgid "Enable the registration of cards (subscription) so the buyers can use them in later payments."
+msgstr "Habilita el registro de tarjetas (suscripción) para que los compradores las usen en pagos posteriores."
+
+msgid "Saved card payment"
+msgstr "Pago con tarjeta guardada"
+
+msgid "Saved cards"
+msgstr "Tarjetas guardadas"
+
+msgid "Card tokenization"
+msgstr "Tokenización de tarjetas"
+
+msgid "The buyers save their cards in the checkout or in My account → Payment methods, when the saved cards are enabled in the settings."
+msgstr "Los compradores guardan sus tarjetas en el checkout o en Mi cuenta → Métodos de pago, cuando las tarjetas guardadas están activas en la configuración."
+
+msgid "The card could not be saved with %1$s: %2$s"
+msgstr "No se pudo guardar la tarjeta con %1$s: %2$s"
+
+msgid "The card does not exist."
+msgstr "La tarjeta no existe."
+
+msgid "The card enrollment was not found, try again."
+msgstr "No se encontró la inscripción de la tarjeta, inténtelo de nuevo."
+
+msgid "The card was not saved: %s"
+msgstr "La tarjeta no se guardó: %s"
+
+msgid "The payment with the saved card was rejected: %s"
+msgstr "El pago con la tarjeta guardada fue rechazado: %s"
+
+msgid "The result of the card enrollment could not be queried in %s, try again."
+msgstr "No se pudo consultar en %s el resultado de la inscripción de la tarjeta, inténtelo de nuevo."
+
+msgid "The saved card cannot be used, choose another payment method."
+msgstr "La tarjeta guardada no se puede usar, elija otro medio de pago."
+
+msgid "Card tokenization is disabled in the settings: the buyers cannot save new cards nor pay with the saved ones."
+msgstr "La tokenización de tarjetas está deshabilitada en la configuración: los compradores no pueden guardar tarjetas nuevas ni pagar con las guardadas."
+
+msgid "The site of the store in %s must have the tokenization enabled."
+msgstr "El sitio de la tienda en %s debe tener habilitada la tokenización."
+
+msgid "There are no saved cards."
+msgstr "No hay tarjetas guardadas."
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Redirecting to %s to save the card, the order is charged with it on the return."
+msgstr "Redirigiendo a %s para guardar la tarjeta, el pedido se cobra con ella al regresar."
+
+msgid "Your card was not saved and the order was not charged, you can try again or pay with another payment method."
+msgstr "Su tarjeta no se guardó y el pedido no se cobró, puede intentarlo de nuevo o pagar con otro medio de pago."
+
+msgid "Another payment of this order was being processed and was not completed. Check the order before trying again."
+msgstr "Otro pago de este pedido estaba en proceso y no se completó. Revise el pedido antes de intentarlo de nuevo."
+
 msgid "The payment session ended with a balance of %s. The buyer can no longer pay it with this session."
 msgstr "La sesión de pago terminó con un saldo de %s. El comprador ya no puede pagarlo con esta sesión."

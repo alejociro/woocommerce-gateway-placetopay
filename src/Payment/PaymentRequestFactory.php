@@ -7,6 +7,7 @@ use PlacetoPay\PaymentMethod\Constants\Country;
 use PlacetoPay\PaymentMethod\Constants\Discount;
 use PlacetoPay\PaymentMethod\GatewaySettings;
 use PlacetoPay\PaymentMethod\RemoteAddress;
+use WC_Customer;
 use WC_Order;
 
 if (!defined('ABSPATH')) {
@@ -33,63 +34,126 @@ class PaymentRequestFactory
 
     public function create(WC_Order $order, string $returnUrl): array
     {
-        $orderNumber = $order->get_order_number();
+        $request = array_merge($this->context(), $this->redirection($returnUrl), [
+            'buyer' => $this->buyer($order),
+            'payment' => $this->payment($order),
+            'fields' => $this->fields($order),
+        ]);
 
-        $request = [
+        $request['payment']['allowPartial'] = $this->settings->allowPartialPayments();
+
+        return $request;
+    }
+
+    /**
+     * Charge of a saved card, without redirection: the payer is the buyer of the order.
+     */
+    public function collect(WC_Order $order, string $token): array
+    {
+        $buyer = $this->buyer($order);
+
+        return array_merge($this->context(), [
+            'payer' => $buyer,
+            'buyer' => $buyer,
+            'payment' => $this->payment($order),
+            'fields' => $this->fields($order),
+            'instrument' => ['token' => ['token' => $token]],
+        ]);
+    }
+
+    /**
+     * Session to save a card, without a payment: the service does not allow a payment and a subscription in the
+     * same session.
+     */
+    public function enrollment(WC_Customer $customer, string $reference, string $returnUrl): array
+    {
+        return array_merge($this->context(), $this->redirection($returnUrl), [
+            'payer' => [
+                'name' => $customer->get_billing_first_name() ?: $customer->get_first_name(),
+                'surname' => $customer->get_billing_last_name() ?: $customer->get_last_name(),
+                'email' => $customer->get_billing_email() ?: $customer->get_email(),
+                'mobile' => $customer->get_billing_phone(),
+            ],
+            'subscription' => [
+                'reference' => $reference,
+                'description' => sprintf(__('Card saved on %s', 'woocommerce-gateway-translations'), $this->settings->client()),
+            ],
+        ]);
+    }
+
+    private function context(): array
+    {
+        return [
             'locale' => get_locale(),
+            'ipAddress' => (new RemoteAddress())->getIpAddress(),
+            'userAgent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+        ];
+    }
+
+    private function redirection(string $returnUrl): array
+    {
+        return [
             'expiration' => date('c', strtotime($this->settings->expirationMinutes() . ' minutes')),
             'returnUrl' => $returnUrl,
             'noBuyerFill' => !$this->settings->fillBuyerInformation(),
-            'ipAddress' => (new RemoteAddress())->getIpAddress(),
-            'userAgent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
             'skipResult' => $this->settings->skipResult(),
-            'buyer' => [
-                'name' => $order->get_billing_first_name(),
-                'surname' => $order->get_billing_last_name(),
-                'email' => $order->get_billing_email(),
-                'company' => $order->get_billing_company(),
-                'mobile' => $order->get_billing_phone(),
-                'address' => [
-                    'street' => $order->get_billing_address_1() . ' ' . $order->get_billing_address_2(),
-                    'city' => $order->get_billing_city(),
-                    'state' => $order->get_billing_state(),
-                    'country' => $order->get_billing_country(),
-                    'postalCode' => $order->get_billing_postcode()
-                ]
+        ];
+    }
+
+    private function buyer(WC_Order $order): array
+    {
+        return [
+            'name' => $order->get_billing_first_name(),
+            'surname' => $order->get_billing_last_name(),
+            'email' => $order->get_billing_email(),
+            'company' => $order->get_billing_company(),
+            'mobile' => $order->get_billing_phone(),
+            'address' => [
+                'street' => $order->get_billing_address_1() . ' ' . $order->get_billing_address_2(),
+                'city' => $order->get_billing_city(),
+                'state' => $order->get_billing_state(),
+                'country' => $order->get_billing_country(),
+                'postalCode' => $order->get_billing_postcode(),
             ],
-            'payment' => [
-                'reference' => $orderNumber,
-                'description' => sprintf(__('Payment on %s No: %s', 'woocommerce-gateway-translations'), $this->settings->client(), $orderNumber),
-                'amount' => [
-                    'currency' => $this->settings->currency(),
-                    'total' => $order->get_total()
-                ],
-                'allowPartial' => $this->settings->allowPartialPayments()
-            ],
-            'fields' => [
-                [
-                    'keyword' => 'orderKey',
-                    'value' => $order->get_order_key(),
-                    'displayOn' => 'none',
-                ],
+        ];
+    }
+
+    private function payment(WC_Order $order): array
+    {
+        $orderNumber = $order->get_order_number();
+        $payment = [
+            'reference' => $orderNumber,
+            'description' => sprintf(__('Payment on %s No: %s', 'woocommerce-gateway-translations'), $this->settings->client(), $orderNumber),
+            'amount' => [
+                'currency' => $this->settings->currency(),
+                'total' => $order->get_total(),
             ],
         ];
 
         $modifiers = $this->modifiers();
 
         if ($modifiers !== []) {
-            $request['payment']['modifiers'] = $modifiers;
+            $payment['modifiers'] = $modifiers;
         }
 
-        if (count($order->get_taxes()) > 0) {
-            $taxes = $this->taxes->resolve($order);
+        $taxes = count($order->get_taxes()) > 0 ? $this->taxes->resolve($order) : [];
 
-            if (!empty($taxes)) {
-                $request['payment']['amount']['taxes'] = $taxes;
-            }
+        if (!empty($taxes)) {
+            $payment['amount']['taxes'] = $taxes;
         }
 
-        return $request;
+        return $payment;
+    }
+
+    private function fields(WC_Order $order): array
+    {
+        return [
+            [
+                'keyword' => 'orderKey',
+                'value' => $order->get_order_key(),
+                'displayOn' => 'none',
+            ],
+        ];
     }
 
     /**

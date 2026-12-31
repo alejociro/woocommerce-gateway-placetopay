@@ -114,6 +114,11 @@
             )),
             canMakePayment: () => true,
             ariaLabel: label,
+            supports: {
+                features: settings.supports || ['products'],
+                showSavedCards: !!settings.savedCards,
+                showSaveOption: !!settings.savedCards,
+            },
         };
 
         if (window.wc && window.wc.wcBlocksRegistry) {

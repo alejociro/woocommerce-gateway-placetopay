@@ -49,11 +49,11 @@ the authorization. The run prints what the page shows as `INFO`.
 
 | Scenario | Buyer / service | Expected |
 |---|---|---|
-| `approved_on_return` | Pays with the approved card and goes back to the store | Order received page with the payment details, order `processing`, stock reduced once, one approval note, transaction id saved |
+| `approved_on_return` | Pays with the approved card and goes back to the store | Order received page with the payment details, order `processing`, stock reduced once, one approval note, transaction id saved, one attempt recorded as approved with the authorization, the internal reference and the request id of the order |
 | `approved_then_notification` | Approved, then the notification arrives | The notification is accepted and nothing is applied twice (one note, stock reduced once) |
 | `approved_by_notification_only` | Pays and closes the browser, only the notification arrives | Order `pending` until the notification, then approved |
 | `approved_by_cron_only` | Pays and closes the browser, no notification | The cron approves the order |
-| `rejected_then_retry` | Pays with the rejected card, then places the order again and pays with the approved card | Sent back to the checkout with the rejection message, order `failed` with the reason in the notes, stock not reduced, cart kept; the retry is approved |
+| `rejected_then_retry` | Pays with the rejected card, then places the order again and pays with the approved card | Sent back to the checkout with the rejection message, order `failed` with the reason in the notes, stock not reduced, cart kept; the rejected attempt is recorded with its reason; the retry is approved |
 | `pending_payment` | Pays with the pending card | Order received page with the pending status, order `on-hold`, stock reserved; the notification and the cron keep it on hold or resolve it with consistent stock; the cron includes the payments in validation |
 | `partial_payment_then_balance` | Pays half, goes back, then pays the balance with the same session | Order `pending` with `APPROVED_PARTIAL`, the page shows the amount paid and the balance, stock reduced with the first payment; `processing` after the balance, stock reduced once |
 | `partial_balance_by_cron_only` | Pays half and goes back, the cron runs, then pays the balance and closes the browser | The cron keeps the order `pending` without repeating notes nor changing the stock, and approves it after the balance |
@@ -64,6 +64,11 @@ the authorization. The run prints what the page shows as `INFO`.
 | `maximum_amount_blocked` | The order is above the maximum amount | The checkout shows a message and the buyer does not reach the payment service |
 | `saved_card_of_another_gateway` | The buyer has a default saved card of another gateway (WooCommerce preselects it), pays with this gateway and the cart is updated while paying (another checkout tab, a late request of the checkout block) | The order keeps this gateway as its payment method while paying and after the approval, and the order received page is the one of this gateway |
 | `approved_return_to_my_orders` | The redirect page setting is "My Orders", pays with the approved card and goes back to the store | Order `processing` and the cart emptied (WooCommerce empties it only on the order received page) |
+| `save_card_in_checkout` | With saved cards enabled, the buyer checks "save" in the checkout, enters the approved card in the service and comes back | The card is saved first (the service does not allow a payment and a subscription in one session) and the order is charged with it on the return: order `processing`, one card saved with last digits `1111` and the environment, linked to the order, enrollment and charge recorded as approved, the token masked in the record |
+| `pay_with_saved_card` | The buyer pays with the card saved by `save_card_in_checkout` | No redirection to the service: the buyer lands on the order received page, the order is `processing`, one approved charge (`collect`) linked to the card, cart emptied |
+| `add_card_from_my_account` | My account > Add payment method with the gateway, enters the approved card in the service | The card is saved and listed in My account, the enrollment is recorded with the card |
+| `delete_saved_card` | The buyer deletes the card in My account > Payment methods | The card is deleted from the store and invalidated in the service (logged) |
+| `refund_partial_then_total` | Pays with the approved card, the merchant refunds half from the order and then the rest | The order stays paid after the first refund. The test environment rejects partial reverses of transactions not reconciled yet: then the reason is shown and no refund is kept. The refund of the rest is approved, saved in its refund with a note, and the order is `refunded` |
 
 ## Not covered by the run (check by hand when the change touches them)
 
@@ -74,7 +79,13 @@ the authorization. The run prints what the page shows as `INFO`.
 - **Expired sessions**: they depend on the expiration time of the session. An order with a partial
   payment is kept when its session expires.
 - **Classic (shortcode) checkout, lightbox, emails, "My account" orders and the admin order page.**
-- **The admin page of the plugin** (settings, test connection, logs and diagnostics): open it and save the
-  settings without changes, they must stay the same.
+- **The admin page of the plugin** (settings, transactions, test connection, logs and diagnostics): open it
+  and save the settings without changes, they must stay the same; the transactions tab lists the attempts
+  of the run and filters them.
+- **The payment box of the order** (attempts and "Query the status" button) and a refund rejected by the
+  service (it shows the reason and the order does not change).
+- **Saved cards**: the classic checkout (saved cards list and "save" checkbox), a rejected charge of a saved
+  card (the test cards that reject cannot be saved) and the saved cards tab of the admin page (search and
+  delete).
 - **HPOS**: the run reports whether it is enabled; switch it in WooCommerce > Settings > Advanced >
   Features and run again when the change touches order storage.

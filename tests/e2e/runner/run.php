@@ -63,12 +63,17 @@ $settings = [
     'redirect_page_id' => 'default',
     'use_lightbox' => 'no',
     'skip_result' => 'no',
+    'saved_cards' => 'no',
 ];
 
 $scenarioSettings = [
     'pending_orders_blocked' => ['allow_to_pay_with_pending_orders' => 'no'],
     'maximum_amount_blocked' => ['maximum_amount' => (string) (Store::PRODUCT_PRICE - 1)],
     'approved_return_to_my_orders' => ['redirect_page_id' => 'my-orders'],
+    'save_card_in_checkout' => ['saved_cards' => 'yes'],
+    'pay_with_saved_card' => ['saved_cards' => 'yes'],
+    'add_card_from_my_account' => ['saved_cards' => 'yes'],
+    'delete_saved_card' => ['saved_cards' => 'yes'],
 ];
 
 $cards = json_decode((string) file_get_contents("{$e2eDir}/cards.json"), true) ?: [];

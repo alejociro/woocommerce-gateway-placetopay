@@ -50,6 +50,11 @@ class GatewaySettings
         return $this->value('service_url') ?: null;
     }
 
+    public function environment(): string
+    {
+        return (string) $this->value('environment');
+    }
+
     public function isTestMode(): bool
     {
         return (bool) $this->value('test_mode', false);
