@@ -61,9 +61,6 @@ class GatewayMethod extends WC_Payment_Gateway
 
     const EXPIRATION_TIME_MINUTES_LIMIT = 2880;
 
-    /**
-     * Value of the payment result parameter of the checkout URL when the payment was not completed.
-     */
     const PAYMENT_RESULT_REJECTED = 'rejected';
 
     const ALLOWED_SIGNATURE_ALGORITHMS = NotificationHandler::ALLOWED_SIGNATURE_ALGORITHMS;
@@ -260,10 +257,6 @@ class GatewayMethod extends WC_Payment_Gateway
         return $handler->handle($req->get_params());
     }
 
-    /**
-     * Parameter of the checkout URL with the result of a payment that was not completed, one per white label
-     * so the gateways of different clients installed in the same store do not read each other's result.
-     */
     public static function paymentResultParam(): string
     {
         return str_replace('-', '_', CountryConfig::CLIENT_ID) . '_result';
@@ -345,7 +338,6 @@ class GatewayMethod extends WC_Payment_Gateway
                 $order->add_order_note(sprintf(__('Redirecting to %s', 'woocommerce-gateway-translations'), $this->getClient()));
                 $order->save();
 
-                // The lightbox opens the payment on the receipt page, with redirection the buyer goes straight to it.
                 return [
                     'result' => 'success',
                     'redirect' => $this->gatewaySettings->useLightbox()
@@ -488,8 +480,6 @@ class GatewayMethod extends WC_Payment_Gateway
         }
 
         if ($order->has_status('failed')) {
-            // The checkout block does not show the notices of the session, a notice left there makes the
-            // next order of the buyer fail. The checkout block shows the message from the URL (block/checkout.js).
             if (!self::usesCheckoutBlock()) {
                 wc_add_notice(self::rejectedPaymentMessage(), 'error');
             }
@@ -511,11 +501,6 @@ class GatewayMethod extends WC_Payment_Gateway
         exit;
     }
 
-    /**
-     * WooCommerce empties the cart only on the order received page (wc_clear_cart_after_payment), the buyer can
-     * be sent to another page (redirect page setting). Same rule: the order of the checkout of the buyer went
-     * through (not pending, failed or cancelled).
-     */
     private function clearCartAfterPayment(WC_Order $order): void
     {
         if (!WC()->session || !WC()->cart || $order->has_status(['pending', 'failed', 'cancelled'])) {
@@ -640,13 +625,7 @@ class GatewayMethod extends WC_Payment_Gateway
         return $order->get_order_number();
     }
 
-    /**
-     * While the order is placed and paid, it is still the order of the checkout in the session and the cart is
-     * kept: a cart update or a checkout read of the Store API (opening the checkout page) replaces its payment
-     * method with the default one of the buyer, only the id, the title is kept. It can happen while the payment
-     * session is being created, before the order has its request id. The checkout sets the id and the title
-     * together, so an order with the title of this gateway and another id was placed with this gateway.
-     */
+    // The Store API can replace the payment method of the order while the buyer is paying.
     public function keepPaymentMethodWhilePaying($order): void
     {
         if (!$order instanceof WC_Order
