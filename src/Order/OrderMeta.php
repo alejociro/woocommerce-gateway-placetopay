@@ -3,7 +3,7 @@
 namespace PlacetoPay\PaymentMethod\Order;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
-use Dnetix\Redirection\Entities\Status;
+use PlacetoPay\PlacetoPaySdk\Enums\StatusType;
 use WC_Order;
 
 if (!defined('ABSPATH')) {
@@ -54,15 +54,15 @@ class OrderMeta
     {
         $status = self::get($order, self::STATUS);
 
-        return Status::ST_PENDING === $status
-            || Status::ST_OK === $status
-            || Status::ST_PENDING_VALIDATION === $status
+        return StatusType::PENDING->value === $status
+            || StatusType::OK->value === $status
+            || StatusType::PENDING_VALIDATION->value === $status
             || empty($status);
     }
 
     public static function hasPartialPayment(WC_Order $order): bool
     {
-        return self::get($order, self::STATUS) === Status::ST_APPROVED_PARTIAL;
+        return self::get($order, self::STATUS) === StatusType::APPROVED_PARTIAL->value;
     }
 
     public static function isAwaitingResult(WC_Order $order): bool

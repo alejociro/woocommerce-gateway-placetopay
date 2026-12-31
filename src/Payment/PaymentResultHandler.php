@@ -2,10 +2,10 @@
 
 namespace PlacetoPay\PaymentMethod\Payment;
 
-use Dnetix\Redirection\Entities\PaymentModifier;
-use Dnetix\Redirection\Entities\Status;
-use Dnetix\Redirection\Entities\Transaction;
-use Dnetix\Redirection\Message\RedirectInformation;
+use PlacetoPay\PlacetoPaySdk\Entities\PaymentModifier;
+use PlacetoPay\PlacetoPaySdk\Enums\StatusType;
+use PlacetoPay\PlacetoPaySdk\Entities\Transaction;
+use PlacetoPay\PlacetoPaySdk\Message\RedirectInformation;
 use PlacetoPay\PaymentMethod\GatewaySettings;
 use PlacetoPay\PaymentMethod\Logger\GatewayLogger;
 use PlacetoPay\PaymentMethod\Order\OrderMeta;
@@ -56,7 +56,7 @@ class PaymentResultHandler
         $status = $transactionInfo->status()->status();
         $currentPaymentStatus = OrderMeta::get($order, OrderMeta::STATUS);
 
-        if ($isNotification && $currentPaymentStatus === Status::ST_APPROVED) {
+        if ($isNotification && $currentPaymentStatus === StatusType::APPROVED->value) {
             $this->logger->log('Return already processed for order', 'response', 'info', [
                 'event' => 'order.already_processed',
                 'order_id' => $order->get_id(),
@@ -67,7 +67,7 @@ class PaymentResultHandler
         }
 
         if (OrderMeta::hasPartialPayment($order)
-            && !in_array($status, [Status::ST_APPROVED, Status::ST_APPROVED_PARTIAL], true)
+            && !in_array($status, [StatusType::APPROVED->value, StatusType::APPROVED_PARTIAL->value], true)
         ) {
             $this->logger->log('Order with a partial payment kept', 'response', 'warning', [
                 'event' => 'order.partial_payment_kept',
@@ -87,16 +87,16 @@ class PaymentResultHandler
             'status' => $status,
         ]);
 
-        if ($status === Status::ST_APPROVED || $status === Status::ST_APPROVED_PARTIAL) {
+        if ($status === StatusType::APPROVED->value || $status === StatusType::APPROVED_PARTIAL->value) {
             $order->update_meta_data(OrderMeta::AUTHORIZATION, $this->authorizationCode($transactionInfo));
         }
 
         $order->save();
 
         switch ($status) {
-            case Status::ST_APPROVED:
-            case Status::ST_APPROVED_PARTIAL:
-            case Status::ST_PENDING:
+            case StatusType::APPROVED->value:
+            case StatusType::APPROVED_PARTIAL->value:
+            case StatusType::PENDING->value:
                 if ($order->get_status() === 'completed') {
                     $this->logger->log('Order already complete, aborting return', 'response', 'info', [
                         'event' => 'order.abort_complete',
@@ -108,13 +108,13 @@ class PaymentResultHandler
 
                 $this->applyApprovedOrPending($order, $transactionInfo, $status, $currentPaymentStatus);
                 break;
-            case Status::ST_REJECTED:
+            case StatusType::REJECTED->value:
                 $this->markAsFailed($order, $transactionInfo);
                 $this->logRejected($order, $transactionInfo, $status);
                 break;
-            case Status::ST_FAILED:
+            case StatusType::FAILED->value:
                 // The session can still be paid, keep it as pending to allow the buyer to retry.
-                $order->update_meta_data(OrderMeta::STATUS, Status::ST_PENDING);
+                $order->update_meta_data(OrderMeta::STATUS, StatusType::PENDING->value);
 
                 $this->logger->log('Payment failed set as pending to allow retry', 'response', 'warning', [
                     'event' => 'order.payment_failed',
@@ -122,10 +122,10 @@ class PaymentResultHandler
                     'status' => $status,
                 ]);
                 break;
-            case Status::ST_PENDING_VALIDATION:
+            case StatusType::PENDING_VALIDATION->value:
                 $this->markAsAwaitingConfirmation($order);
                 break;
-            case Status::ST_ERROR:
+            case StatusType::ERROR->value:
             default:
                 $this->markAsFailed($order, $transactionInfo);
                 break;
@@ -152,7 +152,7 @@ class PaymentResultHandler
             $order->update_meta_data(__('Payment type', 'woocommerce-gateway-translations'), implode(',', $paymentMethodNames));
         }
 
-        $payerEmail = $transactionInfo->request()->payer()
+        $payerEmail = $transactionInfo->request()?->payer()
             ? $transactionInfo->request()->payer()->email()
             : null;
 
@@ -163,8 +163,8 @@ class PaymentResultHandler
             );
         }
 
-        if ($status === Status::ST_APPROVED) {
-            if ($currentPaymentStatus !== Status::ST_APPROVED) {
+        if ($status === StatusType::APPROVED->value) {
+            if ($currentPaymentStatus !== StatusType::APPROVED->value) {
                 $this->applyApproved($order, $transactionInfo, $status);
             }
 
@@ -173,7 +173,7 @@ class PaymentResultHandler
 
         $firstPayment = $transactionInfo->payment()[0] ?? null;
 
-        if ($firstPayment && $firstPayment->status()->status() === Status::ST_APPROVED) {
+        if ($firstPayment && $firstPayment->status()->status() === StatusType::APPROVED->value) {
             if ($transactionInfo->lastApprovedTransaction()->refunded()) {
                 $this->markAsRefunded($order);
 
@@ -181,7 +181,7 @@ class PaymentResultHandler
             }
 
             // Part of the order is paid, the buyer can pay the balance with the same session.
-            $order->update_meta_data(OrderMeta::STATUS, Status::ST_APPROVED_PARTIAL);
+            $order->update_meta_data(OrderMeta::STATUS, StatusType::APPROVED_PARTIAL->value);
             $order->update_status('pending', __('Payment pending', 'woocommerce-gateway-translations') . ': ' . $status);
 
             wc_maybe_reduce_stock_levels($order->get_id());
@@ -199,8 +199,8 @@ class PaymentResultHandler
         $balance = (float) $order->get_total();
 
         foreach ($transactionInfo->payment() ?? [] as $transaction) {
-            if ($transaction->status()->status() === Status::ST_APPROVED) {
-                $balance -= (float) $transaction->amount()->from()->total();
+            if ($transaction->status()->status() === StatusType::APPROVED->value) {
+                $balance -= (float) ($transaction->amount()?->from()?->total() ?? 0);
             }
         }
 
@@ -210,7 +210,7 @@ class PaymentResultHandler
     private function applyApproved(WC_Order $order, RedirectInformation $transactionInfo, string $status): void
     {
         $payment = $transactionInfo->lastApprovedTransaction();
-        $amount = $transactionInfo->request()->payment()->amount();
+        $amount = $transactionInfo->request()?->payment()?->amount();
 
         if ($payment->refunded()) {
             $this->markAsRefunded($order);
@@ -223,8 +223,8 @@ class PaymentResultHandler
             $order->get_id(),
             $payment,
             $status,
-            $amount->total(),
-            $amount->currency()
+            $amount?->total() ?? 0,
+            (string) $amount?->currency()
         ));
         $order->update_meta_data('placetopay_response', json_encode($payment->toArray()));
         $order->payment_complete($payment->internalReference());
@@ -240,7 +240,7 @@ class PaymentResultHandler
     {
         $requestId = (string) OrderMeta::get($order, OrderMeta::REQUEST_ID);
 
-        if (in_array($status, UnpaidOrderGuard::OPEN_SESSION_STATUSES, true)
+        if (in_array(StatusType::fromName($status), UnpaidOrderGuard::OPEN_SESSION_STATUSES, true)
             || $requestId === (string) OrderMeta::get($order, OrderMeta::UNPAID_BALANCE_SESSION)
         ) {
             return;
@@ -282,7 +282,7 @@ class PaymentResultHandler
     private function hasPaymentInValidation(RedirectInformation $transactionInfo): bool
     {
         foreach ($transactionInfo->payment() ?? [] as $transaction) {
-            if (in_array($transaction->status()->status(), [Status::ST_PENDING, Status::ST_PENDING_VALIDATION], true)) {
+            if (in_array($transaction->status()->status(), [StatusType::PENDING->value, StatusType::PENDING_VALIDATION->value], true)) {
                 return true;
             }
         }

@@ -38,7 +38,7 @@ class GatewayLogger
         }
 
         if (!empty($context)) {
-            $message .= ' | Context: ' . json_encode($context, JSON_UNESCAPED_UNICODE);
+            $message .= ' | Context: ' . json_encode(SensitiveData::mask($context), JSON_UNESCAPED_UNICODE);
         }
 
         $this->logger()->add(

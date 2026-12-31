@@ -2,7 +2,7 @@
 
 namespace PlacetoPay\PaymentMethod\Payment;
 
-use Dnetix\Redirection\Entities\Transaction;
+use PlacetoPay\PlacetoPaySdk\Entities\Transaction;
 
 if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly

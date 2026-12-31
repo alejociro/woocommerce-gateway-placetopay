@@ -59,6 +59,7 @@ class WCLoggerAdapter implements LoggerInterface
 
     public function log($level, $message, array $context = []): void
     {
+        $context = SensitiveData::mask($context);
         $message = $this->normalizeMessage($message);
         $message = $this->interpolate($message, $context);
 
